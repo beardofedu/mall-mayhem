@@ -35,7 +35,7 @@ $('app').innerHTML = `
         <div class="map-toolbar"><div class="floor-tabs" role="group" aria-label="Choose a floor"><button data-view="0" aria-label="Focus level 1" aria-pressed="true"><strong>Level 1</strong><span>The Neon Walk</span></button><button data-view="1" aria-label="Focus level 2" aria-pressed="false"><strong>Level 2</strong><span>The Upper Deck</span></button></div><div class="floor-controls" aria-label="Map controls"><button data-view="all" aria-label="Show both floors" aria-pressed="false">Overview</button><button data-zoom="-0.2" aria-label="Zoom out">−</button><button data-zoom="0.2" aria-label="Zoom in">+</button></div></div>
         <div class="map-status"><span id="floor-status" role="status">Viewing Level 1 · The Neon Walk</span><span id="shopper-location"></span></div>
         <div id="board"><p id="board-loading">Opening the mall…</p></div>
-        <div class="board-bottom"><span><i class="legend-dot pink"></i> Shops <i class="legend-dot mint"></i> ATM <i class="legend-dot gold"></i> Events</span><span>Drag to pan · select a stop</span></div>
+        <div class="board-bottom"><span><i class="legend-dot mint"></i> Reachable · number = steps <i class="legend-dot gold"></i> ! = on your list</span><span>Follow the path · tap a stop</span></div>
         <div class="announcer"><div class="announcer-icon">PA</div><div><div class="eyebrow">DJ DAYGLOW <span> / MALL RADIO</span></div><p id="announcement" role="status">Welcome to the neon shopping showdown. Your next great find is waiting.</p><small id="voice-status">${announcer.status}</small></div><span class="equalizer">▂ ▆ ▃ █ ▅</span></div>
       </section>
       <aside id="turn-panel" class="turn-panel" aria-label="Turn controls"></aside>
@@ -133,7 +133,7 @@ function renderPanel() {
   if (game.phase === 'spin') controls = `<div class="spinner" aria-hidden="true"><div class="spinner-pointer">▼</div><div class="spinner-wheel ${busy ? 'spinning' : ''}"><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b><span>GO</span></div></div><button class="primary" data-command="spin" ${disabled}>${!human ? 'Getting ready to spin…' : busy ? 'Spinning…' : 'Spin to shop ↻'}</button>`;
   if (game.phase === 'move') {
     const destinations = reachable(player.position, game.spin);
-    controls = `<div class="move-banner"><strong>${game.spin}</strong><span>STEPS TO SPEND<small>Pick a glowing stop or choose below.</small></span></div><label for="destination">Your next stop</label><select id="destination" ${disabled}><option value="">Choose a destination…</option>${destinations.map(n => `<option value="${n.id}" ${selected === n.id ? 'selected' : ''}>L${n.floor + 1} · ${escape(n.name)} · ${route(player.position, n.id).length - 1} steps${n.store && player.list.includes(n.store.id) && !player.bought.includes(n.store.id) ? ' ★' : ''}</option>`).join('')}</select>${selected ? `<div class="route-preview">${route(player.position, selected).map(id => escape(board.get(id)!.name)).join(' → ')}</div>` : ''}<button class="primary" data-command="move" ${!selected || busy || !human ? 'disabled' : ''}>${busy ? 'On the move…' : 'Go to this stop →'}</button>`;
+    controls = `<div class="move-banner"><strong>${game.spin}</strong><span>STEPS TO SPEND<small>Choose a mint-outlined stop. Numbers show steps from your position.</small></span></div><button class="quiet map-jump" data-command="show-map" ${disabled}>Choose on the map ↓</button><label for="destination">Your next stop</label><select id="destination" ${disabled}><option value="">Choose a destination…</option>${destinations.map(n => `<option value="${n.id}" ${selected === n.id ? 'selected' : ''}>L${n.floor + 1} · ${escape(n.name)} · ${route(player.position, n.id).length - 1} steps${n.store && player.list.includes(n.store.id) && !player.bought.includes(n.store.id) ? ' ★' : ''}</option>`).join('')}</select>${selected ? `<div class="route-preview">${route(player.position, selected).map(id => escape(board.get(id)!.name)).join(' → ')}</div>` : ''}<button class="primary" data-command="move" ${!selected || busy || !human ? 'disabled' : ''}>${busy ? 'On the move…' : 'Go to this stop →'}</button>`;
   }
   if (game.phase === 'action') {
     const problem = purchaseProblem(game);
@@ -203,6 +203,7 @@ $('app').addEventListener('click', event => {
   if (button.dataset.view) { scene.view(button.dataset.view as FloorView); return; }
   if (button.dataset.zoom) { scene.zoom(Number(button.dataset.zoom)); return; }
   const command = button.dataset.command;
+  if (command === 'show-map') { document.querySelector('.mall-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (command === 'rules') { $<HTMLDialogElement>('rules-dialog').showModal(); return; }
   if (command === 'close-rules') { $<HTMLDialogElement>('rules-dialog').close(); return; }
   if (command === 'voice') {

@@ -84,6 +84,92 @@ test('enlarged floor views switch without moving the shopper and follow cross-fl
   expect(errors).toEqual([]);
 });
 
+test('map cards and walkway spaces select their real legal destinations', async ({ page, isMobile }) => {
+  await newRace(page, ['human', 'human']);
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.evaluate(() => {
+    const random = Math.random;
+    Math.random = () => 0.99;
+    document.querySelector<HTMLButtonElement>('[data-command="spin"]')!.click();
+    Math.random = random;
+  });
+  await expect(page.locator('#destination')).toBeVisible();
+  if (isMobile) {
+    await expect(page.getByRole('button', { name: 'Choose on the map' })).toBeVisible();
+    await page.getByRole('button', { name: 'Choose on the map' }).click();
+  }
+  const canvas = page.locator('canvas');
+  const size = await canvas.boundingBox();
+  const leftX = 16 + Math.min(290, (size!.width - 80) / 2) / 2;
+  const rowGap = (size!.height - 164) / 5;
+  await canvas.click({ position: { x: leftX, y: 82 + rowGap / 2 } });
+  await expect(page.locator('#destination')).toHaveValue('0-walk-0');
+  await canvas.click({ position: { x: leftX, y: 82 + rowGap } });
+  await expect(page.locator('#destination')).toHaveValue('0-1');
+  await page.getByRole('button', { name: 'Focus level 2' }).click();
+  await canvas.click({ position: { x: leftX, y: 82 } });
+  await expect(page.locator('#destination')).toHaveValue('1-0');
+  await page.getByRole('button', { name: 'Go to this stop' }).click();
+  await expect(page.locator('#shopper-location')).toHaveText('You · Level 2');
+});
+
+test('the map remains usable at narrow phone widths', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await newRace(page, ['human', 'human']);
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.evaluate(() => {
+    const random = Math.random;
+    Math.random = () => 0.99;
+    document.querySelector<HTMLButtonElement>('[data-command="spin"]')!.click();
+    Math.random = random;
+  });
+  await expect(page.locator('#destination')).toBeVisible();
+  const canvas = page.locator('canvas');
+  const size = await canvas.boundingBox();
+  const cardWidth = Math.min(290, (size!.width - 80) / 2);
+  expect(cardWidth).toBeGreaterThan(100);
+  await canvas.click({ position: { x: 16 + cardWidth / 2, y: 82 + (size!.height - 164) / 5 } });
+  await expect(page.locator('#destination')).toHaveValue('0-1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('resizing during a move does not stall the turn', async ({ page }) => {
+  await newRace(page, ['human', 'human']);
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.evaluate(() => {
+    const random = Math.random;
+    Math.random = () => 0.99;
+    document.querySelector<HTMLButtonElement>('[data-command="spin"]')!.click();
+    Math.random = random;
+  });
+  await page.locator('#destination').selectOption('0-3');
+  await page.getByRole('button', { name: 'Go to this stop' }).click();
+  await page.setViewportSize({ width: 620, height: 800 });
+  await expect(page.locator('.event-card')).toBeVisible();
+});
+
+test('restarting during a multi-step move cancels the old animation', async ({ page }) => {
+  await newRace(page, ['human', 'human']);
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.evaluate(() => {
+    const random = Math.random;
+    Math.random = () => 0.99;
+    document.querySelector<HTMLButtonElement>('[data-command="spin"]')!.click();
+    Math.random = random;
+  });
+  await page.locator('#destination').selectOption('0-3');
+  await page.evaluate(() => {
+    document.querySelector<HTMLButtonElement>('[data-command="move"]')!.click();
+    document.querySelector<HTMLButtonElement>('.bottom-strip [data-command="new"]')!.click();
+    document.querySelector<HTMLButtonElement>('[data-command="confirm-restart"]')!.click();
+  });
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'Hit the mall' }).click();
+  await expect(page.getByRole('heading', { name: 'Pass to You' })).toBeVisible();
+  await expect(page.locator('#shopper-location')).toHaveText('You · Level 1');
+  await expect(page.locator('.event-card')).toHaveCount(0);
+});
+
 test('all-AI race reaches a winner through the live turn flow', async ({ page }) => {
   test.setTimeout(240000);
   await page.clock.install();

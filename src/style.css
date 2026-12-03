@@ -307,6 +307,9 @@ main {
   gap:20px;
   align-items:start
 }
+.map-jump {
+  display:none
+}
 .mall-panel {
   border:1px solid var(--line);
   border-radius:12px;
@@ -392,7 +395,7 @@ main {
   color:#fff
 }
 #board {
-  height:clamp(600px, 72vh, 780px);
+  height:1020px;
   width:100%;
   position:relative;
   touch-action:none
@@ -1124,7 +1127,7 @@ dialog::backdrop {
     display:none
   }
   #board {
-    height:600px
+    height:1020px
   }
 }
 @media(max-width:800px) {
@@ -1139,7 +1142,14 @@ dialog::backdrop {
     grid-template-columns:1fr
   }
   .turn-panel {
-    min-height:0
+    min-height:0;
+    order:-1
+  }
+  .map-jump {
+    display:block;
+    width:100%;
+    min-height:44px;
+    margin-bottom:12px
   }
   .intro {
     padding:25px 0 22px
@@ -1155,7 +1165,7 @@ dialog::backdrop {
     min-height:67px
   }
   #board {
-    height:clamp(400px, 90vw, 560px)
+    height:1020px
   }
   .turn-panel h2 {
     margin-bottom:14px
@@ -1301,7 +1311,7 @@ dialog::backdrop {
     padding:6px 8px
   }
   #board {
-    height:400px
+    height:1020px
   }
   .board-bottom {
     font-size:8px;

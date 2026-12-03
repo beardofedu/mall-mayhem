@@ -30,6 +30,11 @@ takes your balance below zero. No return to parking is required to win.
 ### Controls and accessibility
 
 - Select a highlighted board stop, then confirm **Go to this stop**.
+- The directory-style map shows each floor as a loop: follow the connecting
+  paths and circular walkway spaces. Reachable stops are outlined in mint;
+  their numbers show how many steps they cost. **!** marks an item on your list.
+- On a narrow screen, **Choose on the map** jumps from the turn controls to
+  the map; selecting a stop returns to the confirmation controls.
 - The destination selector offers the same legal moves using keyboard controls.
   A star marks a missing list item.
 - The larger map shows **one floor at a time** by default. Switch between
