@@ -1,26 +1,54 @@
 export type Floor = 0 | 1;
+export interface ShoppingItem {
+  name: string;
+  artFrame: number;
+}
 export interface Store {
   id: string;
   name: string;
-  item: string;
+  items: readonly [ShoppingItem, ShoppingItem, ...ShoppingItem[]];
   price: number;
   color: number;
   icon: string;
 }
 
 export const stores: Store[] = [
-  { id: 'threads', name: 'Neon Threads', item: 'Windbreaker', price: 55, color: 0xff63c5, icon: 'NT' },
-  { id: 'sole', name: 'Sole Search', item: 'High-tops', price: 65, color: 0x5be5d5, icon: 'SS' },
-  { id: 'rewind', name: 'Rewind Records', item: 'Mixtape', price: 25, color: 0xffc857, icon: 'RR' },
-  { id: 'pixel', name: 'Pixel Palace', item: 'Pocket console', price: 60, color: 0x9b8cff, icon: 'PP' },
-  { id: 'glow', name: 'Glow Getter', item: 'Glitter kit', price: 35, color: 0xff91a9, icon: 'GG' },
-  { id: 'shade', name: 'Shade Parade', item: 'Neon shades', price: 30, color: 0x66ccff, icon: 'SP' },
-  { id: 'orbit', name: 'Orbit Outfitters', item: 'Moon bag', price: 50, color: 0xa39aff, icon: 'OO' },
-  { id: 'snack', name: 'Snack to the Future', item: 'Snack hamper', price: 30, color: 0xffa45b, icon: 'SF' },
-  { id: 'charm', name: 'Charm School', item: 'Charm bracelet', price: 45, color: 0xff73c9, icon: 'CS' },
-  { id: 'kick', name: 'Kickflip Club', item: 'Skate deck', price: 60, color: 0x8de09a, icon: 'KC' },
-  { id: 'pop', name: 'Pop & Lock', item: 'Boombox', price: 65, color: 0x64d4ec, icon: 'PL' },
-  { id: 'paper', name: 'Paper Moon', item: 'Dream journal', price: 25, color: 0xe7bdff, icon: 'PM' },
+  { id: 'threads', name: 'Neon Threads', price: 55, color: 0xff63c5, icon: 'NT', items: [
+    { name: 'Windbreaker', artFrame: 0 }, { name: 'Bucket hat', artFrame: 1 }, { name: 'Lightning tee', artFrame: 2 },
+  ] },
+  { id: 'sole', name: 'Sole Search', price: 65, color: 0x5be5d5, icon: 'SS', items: [
+    { name: 'High-tops', artFrame: 3 }, { name: 'Roller skates', artFrame: 4 }, { name: 'Platform sneakers', artFrame: 5 },
+  ] },
+  { id: 'rewind', name: 'Rewind Records', price: 25, color: 0xffc857, icon: 'RR', items: [
+    { name: 'Mixtape', artFrame: 6 }, { name: 'Vinyl single', artFrame: 7 }, { name: 'Music poster', artFrame: 8 },
+  ] },
+  { id: 'pixel', name: 'Pixel Palace', price: 60, color: 0x9b8cff, icon: 'PP', items: [
+    { name: 'Pocket console', artFrame: 9 }, { name: 'Arcade joystick', artFrame: 10 }, { name: 'Game cartridge', artFrame: 11 },
+  ] },
+  { id: 'glow', name: 'Glow Getter', price: 35, color: 0xff91a9, icon: 'GG', items: [
+    { name: 'Glitter kit', artFrame: 12 }, { name: 'Nail polish set', artFrame: 13 }, { name: 'Lip gloss trio', artFrame: 14 },
+  ] },
+  { id: 'shade', name: 'Shade Parade', price: 30, color: 0x66ccff, icon: 'SP', items: [
+    { name: 'Neon shades', artFrame: 15 }, { name: 'Star shades', artFrame: 16 }, { name: 'Visor shades', artFrame: 17 },
+  ] },
+  { id: 'orbit', name: 'Orbit Outfitters', price: 50, color: 0xa39aff, icon: 'OO', items: [
+    { name: 'Moon bag', artFrame: 18 }, { name: 'Star backpack', artFrame: 19 }, { name: 'Galaxy cap', artFrame: 20 },
+  ] },
+  { id: 'snack', name: 'Snack to the Future', price: 30, color: 0xffa45b, icon: 'SF', items: [
+    { name: 'Snack hamper', artFrame: 21 }, { name: 'Pretzel box', artFrame: 22 }, { name: 'Candy jar', artFrame: 23 },
+  ] },
+  { id: 'charm', name: 'Charm School', price: 45, color: 0xff73c9, icon: 'CS', items: [
+    { name: 'Charm bracelet', artFrame: 24 }, { name: 'Pendant necklace', artFrame: 25 }, { name: 'Mood ring', artFrame: 26 },
+  ] },
+  { id: 'kick', name: 'Kickflip Club', price: 60, color: 0x8de09a, icon: 'KC', items: [
+    { name: 'Skate deck', artFrame: 27 }, { name: 'Knee pads', artFrame: 28 }, { name: 'Skate helmet', artFrame: 29 },
+  ] },
+  { id: 'pop', name: 'Pop & Lock', price: 65, color: 0x64d4ec, icon: 'PL', items: [
+    { name: 'Boombox', artFrame: 30 }, { name: 'Cassette player', artFrame: 31 }, { name: 'Headphones', artFrame: 32 },
+  ] },
+  { id: 'paper', name: 'Paper Moon', price: 25, color: 0xe7bdff, icon: 'PM', items: [
+    { name: 'Dream journal', artFrame: 33 }, { name: 'Sticker pack', artFrame: 34 }, { name: 'Gel pen set', artFrame: 35 },
+  ] },
 ];
 
 export interface MallNode {

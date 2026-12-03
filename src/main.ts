@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { Announcer } from './audio/announcer';
-import { board, nodes, reachable, route, stores } from './game/board';
+import { board, nodes, reachable, route, stores, type ShoppingItem } from './game/board';
 import { chooseAction } from './game/ai';
 import { act, bankClosed, createGame, currentPlayer, eventDescription, eventTargets, eventTitle, isClosed, price, purchaseProblem, remaining, type Action, type Difficulty, type GameState, type PlayerConfig } from './game/rules';
 import { MallScene, type FloorView } from './scenes/MallScene';
@@ -9,6 +9,7 @@ import './style.css';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const escape = (text: string) => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 const art = `${import.meta.env.BASE_URL}assets/neon-mall.png`;
+const itemGraphic = (item: ShoppingItem) => `<span class="item-art" aria-hidden="true" style="--item-col:${item.artFrame % 6};--item-row:${Math.floor(item.artFrame / 6)}"></span>`;
 const announcer = new Announcer();
 let state: GameState | undefined;
 let selected: string | undefined;
@@ -89,7 +90,7 @@ function renderSetup() {
     scene.cancelAnimation();
     busy = false;
     selected = undefined;
-    state = createGame(lastConfig.slice(0, count));
+    state = createGame(lastConfig.slice(0, count), Math.random, state?.inventory);
     scene.view('0');
     $<HTMLDialogElement>('setup-dialog').close();
     render();
@@ -139,7 +140,8 @@ function renderPanel() {
     const problem = purchaseProblem(game);
     controls = `<div class="stop-card"><span class="eyebrow">YOU'VE ARRIVED · LEVEL ${location.floor + 1}</span><h3>${escape(location.name)}</h3>`;
     if (location.store) {
-      controls += `<p>${escape(location.store.item)} <b class="mint-text">$${price(game, location.store)}</b></p>${problem ? `<p class="muted">${escape(problem)}</p>` : ''}</div>${!problem ? `<button class="primary" data-command="buy" ${disabled}>Buy for $${price(game, location.store)} →</button>` : ''}`;
+      const item = game.inventory[location.store.id];
+      controls += `<p class="purchase-item">${itemGraphic(item)}<span>${escape(item.name)} <b class="mint-text">$${price(game, location.store)}</b></span></p>${problem ? `<p class="muted">${escape(problem)}</p>` : ''}</div>${!problem ? `<button class="primary" data-command="buy" ${disabled}>Buy for $${price(game, location.store)} →</button>` : ''}`;
     } else if (location.kind === 'atm') {
       controls += `<p>${bankClosed(game) ? `Reopening in ${remaining(game, game.bankUntil)} turns.` : 'Flash your card for a fresh $100. No fees. No debt.'}</p></div><button class="primary" data-command="withdraw" ${bankClosed(game) ? 'disabled' : disabled}>Withdraw $100 →</button>`;
     } else controls += `<p>${location.kind === 'walkway' ? 'A quick breather. Spin again on your next turn to keep shopping.' : 'You can cross floors through this stop on a future move.'}</p></div>`;
@@ -155,8 +157,9 @@ function renderPanel() {
   $('turn-panel').innerHTML = `<div class="turn-heading"><span class="eyebrow">ROUND ${Math.floor(game.turn / game.players.length) + 1} / ${game.phase === 'over' ? 'FINISHED' : human ? 'YOUR TURN' : 'AI TURN'}</span><span class="live-dot"></span></div><h2>${escape(player.name)}<span class="muted">'s haul</span></h2><div class="wallet"><span>IN YOUR WALLET <strong>$${player.cash}</strong></span><span class="atm-card">CASH FLASH<small>ATM MEMBER / ${player.id + 1}</small></span></div><div class="turn-controls" aria-busy="${busy}">${controls}</div><p class="error" role="alert">${escape(error)}</p><div class="list-heading"><h3>The shopping list</h3><span>${player.bought.length} / 6</span></div><ul class="shopping-list">${player.list.map(id => {
     const store = stores.find(s => s.id === id)!;
     const node = nodes.find(n => n.store?.id === id)!;
+    const item = game.inventory[id];
     const done = player.bought.includes(id);
-    return `<li class="${done ? 'done' : ''}"><span class="item-check">${done ? '✓' : ''}</span><div><strong>${escape(store.item)}</strong><small>${escape(store.name)} · L${node.floor + 1}${isClosed(game, id) ? ' · CLOSED' : ''}</small></div><b>${done ? 'BAGGED' : `$${price(game, store)}`}</b></li>`;
+    return `<li class="${done ? 'done' : ''}" data-store="${store.id}"><span class="item-thumbnail">${itemGraphic(item)}<span class="item-check">${done ? '✓' : ''}</span></span><div><strong>${escape(item.name)}</strong><small>${escape(store.name)} · L${node.floor + 1}${isClosed(game, id) ? ' · CLOSED' : ''}</small></div><b>${done ? 'BAGGED' : `$${price(game, store)}`}</b></li>`;
   }).join('')}</ul><details class="deals" ${offers.length || closures.length || bankClosed(game) ? 'open' : ''}><summary>Live mall notices <span>${offers.length + closures.length + Number(bankClosed(game))}</span></summary>${bankClosed(game) ? `<p>ATMs closed · ${remaining(game, game.bankUntil)} turns</p>` : ''}<ul>${offers.join('')}${closures.join('')}</ul>${!offers.length && !closures.length && !bankClosed(game) ? '<p>All stores and ATMs open. Stop on ? to shake things up.</p>' : ''}</details><details class="deals"><summary>Recent mall radio</summary><ol>${game.log.slice(0, 8).map(line => `<li>${escape(line)}</li>`).join('')}</ol></details>`;
 }
 

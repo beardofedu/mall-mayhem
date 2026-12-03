@@ -247,7 +247,7 @@ export class MallScene extends Phaser.Scene {
       const closed = node.store && isClosed(state, node.store.id);
       const title = node.store?.name ?? (node.kind === 'event' ? 'Mall moment' : node.kind === 'atm' ? 'Cash Flash ATM' : node.name);
       const detail = node.store
-        ? closed ? 'CLOSED' : `${node.store.item}  ·  $${price(state, node.store)}`
+        ? closed ? 'CLOSED' : `${state.inventory[node.store.id].name}  ·  $${price(state, node.store)}`
         : node.kind === 'event' ? 'Draw an event'
           : node.kind === 'atm' ? 'Withdraw $100'
             : `To Level ${2 - node.floor} · 1 step`;

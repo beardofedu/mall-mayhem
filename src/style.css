@@ -725,18 +725,42 @@ select {
   padding:13px 0;
   border-bottom:1px solid #ffffff08
 }
+.item-thumbnail {
+  position:relative;
+  width:44px;
+  height:44px;
+  flex-shrink:0
+}
+.item-art {
+  display:inline-block;
+  width:44px;
+  height:44px;
+  flex-shrink:0;
+  border:1px solid #ffffff14;
+  border-radius:9px;
+  background-color:#241e35;
+  background-image:url('/assets/shopping-items.webp');
+  background-size:600% 600%;
+  background-position:calc(var(--item-col) * 100% / 5) calc(var(--item-row) * 100% / 5);
+  background-repeat:no-repeat
+}
 .item-check {
+  position:absolute;
+  right:-3px;
+  bottom:-2px;
   width:17px;
   height:17px;
   border:1px solid #70617e;
   border-radius:4px;
+  background:#241e35;
   flex-shrink:0;
   text-align:center;
   font-size:11px;
   color:#102c27
 }
 .shopping-list li>div {
-  flex:1
+  flex:1;
+  min-width:0
 }
 .shopping-list strong {
   font-size:11px;
@@ -752,7 +776,8 @@ select {
 .shopping-list li>b {
   font-size:10px;
   color:#bfb5cf;
-  font-weight:500
+  font-weight:500;
+  flex-shrink:0
 }
 .shopping-list .done strong {
   text-decoration:line-through;
@@ -761,6 +786,15 @@ select {
 .shopping-list .done .item-check {
   background:var(--mint);
   border-color:var(--mint)
+}
+.shopping-list .done .item-art {
+  opacity:.65;
+  filter:saturate(.6)
+}
+.purchase-item {
+  display:flex;
+  align-items:center;
+  gap:12px
 }
 .shopping-list .done>b {
   font-size:7px;

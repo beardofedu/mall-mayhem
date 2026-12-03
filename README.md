@@ -10,6 +10,13 @@ Medium, or Hard AI. Defaults to one human and three Medium AI opponents.
 The first shopper to buy all six items on their randomized list wins.
 Aim for a 10–15 minute session; actual length depends on decisions and luck.
 
+Each store has three themed products, with a matching illustrated shopping-list
+icon. One product per store is picked when a race starts and stays the same for
+all shoppers until that race ends. **New race** changes every store's product
+from the previous race, not just the stores on your list. A fresh page load
+randomizes the products without retaining the previous race. Store prices and
+discount rules are unchanged.
+
 1. Start with **$200 cash** and a Cash Flash ATM card.
 2. Spin **1–6**, then choose a stop reachable in up to that many steps.
    Staying put is allowed. Only the final stop triggers an action.
@@ -109,6 +116,12 @@ The prompt requested colorful overhead cartoon mall art with distinctive
 merchandise, no brands, and no text. Phaser draws the floor, mosaic walkway
 markers, readable labels, prices, selection highlights, and shopper tokens
 separately, so the illustrations never determine movement or tap targets.
+
+`public/assets/shopping-items.webp` is a second original Copilot-generated atlas
+with 36 item illustrations in a six-column grid of 192 × 192 frames. The
+`artFrame` on each store's catalog item selects its matching graphic. Shopping
+list icons are decorative; product names, prices, and bought indicators remain
+separate accessible text.
 
 UI fonts are DM Sans and Outfit, loaded from Google Fonts when available,
 with local sans-serif fallbacks. The game has no backend, accounts, real-money

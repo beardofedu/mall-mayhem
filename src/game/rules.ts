@@ -1,4 +1,4 @@
-import { board, distance, nodes, stores, storeNode, type Store } from './board';
+import { board, distance, nodes, stores, storeNode, type ShoppingItem, type Store } from './board';
 
 export type Difficulty = 'human' | 'easy' | 'medium' | 'hard';
 export type Phase = 'handoff' | 'spin' | 'move' | 'action' | 'event' | 'over';
@@ -9,6 +9,7 @@ export interface Player extends PlayerConfig { id: number; position: string; cas
 export interface Offer { store: string; discount: number; until: number }
 export interface GameState {
   players: Player[];
+  inventory: Record<string, ShoppingItem>;
   current: number;
   turn: number;
   phase: Phase;
@@ -37,7 +38,7 @@ export function shuffled<T>(items: readonly T[], random: Random): T[] {
   return result;
 }
 
-export function createGame(config: PlayerConfig[], random: Random = Math.random): GameState {
+export function createGame(config: PlayerConfig[], random: Random = Math.random, previousInventory?: GameState['inventory']): GameState {
   if (config.length < 2 || config.length > 4) throw new Error('Choose two to four players.');
   const players = config.map((entry, id): Player => {
     const pool = shuffled(stores, random);
@@ -45,8 +46,12 @@ export function createGame(config: PlayerConfig[], random: Random = Math.random)
       ...pool.filter(s => storeNode(s.id).floor === 1).slice(0, 3)].map(s => s.id);
     return { ...entry, name: entry.name.trim().slice(0, 20) || `Shopper ${id + 1}`, id, position: '0-0', cash: 200, list, bought: [] };
   });
+  const inventory = Object.fromEntries(stores.map(store => {
+    const choices = store.items.filter(item => item.name !== previousInventory?.[store.id]?.name);
+    return [store.id, { ...choices[Math.floor(random() * choices.length)] }];
+  }));
   return {
-    players, current: 0, turn: 0, phase: players[0].control === 'human' ? 'handoff' : 'spin',
+    players, inventory, current: 0, turn: 0, phase: players[0].control === 'human' ? 'handoff' : 'spin',
     spin: 0, offers: [], closed: {}, bankUntil: 0, deck: shuffled(eventKinds, random),
     message: 'Welcome to the neon shopping showdown. Six finds. One winner. Let it glow!',
     log: [],
@@ -132,7 +137,7 @@ export function act(state: GameState, action: Action, random: Random = Math.rand
       player.cash -= cost;
       player.bought.push(store.id);
       next.offers = next.offers.filter(o => !(o.store === store.id && o.discount === 0.5));
-      say(next, `${player.name} bagged ${store.item} for $${cost}. That's ${player.bought.length} of 6. Big bag energy!`);
+      say(next, `${player.name} bagged ${next.inventory[store.id].name} for $${cost}. That's ${player.bought.length} of 6. Big bag energy!`);
       if (player.bought.length === 6) {
         next.winner = player.id;
         next.phase = 'over';

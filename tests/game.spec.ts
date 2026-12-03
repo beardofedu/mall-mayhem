@@ -50,6 +50,34 @@ test('artwork loading failures are visible and the destination list stays playab
   await expect(page.getByText("YOU'VE ARRIVED · LEVEL 1", { exact: true })).toBeVisible();
 });
 
+test('shopping items have graphics and all selected products rotate on a new race', async ({ page }) => {
+  const artResponse = page.waitForResponse(response => response.url().endsWith('/assets/shopping-items.webp'));
+  await newRace(page, ['human', 'human']);
+  expect((await artResponse).ok()).toBe(true);
+  const names = page.locator('.shopping-list strong');
+  const icons = page.locator('.shopping-list .item-art');
+  const before = await names.allTextContents();
+  await expect(icons).toHaveCount(6);
+  for (const icon of await icons.all()) {
+    await expect(icon).toBeVisible();
+    await expect(icon).toHaveAttribute('aria-hidden', 'true');
+    const size = await icon.boundingBox();
+    expect(size!.width).toBeGreaterThanOrEqual(40);
+    expect(size!.height).toBeGreaterThanOrEqual(40);
+  }
+  await page.getByRole('button', { name: 'New race' }).click();
+  await page.getByRole('button', { name: 'Keep shopping' }).click();
+  await expect(names).toHaveText(before);
+  await page.getByRole('button', { name: 'New race' }).click();
+  await page.locator('#restart-dialog').getByRole('button', { name: 'New race' }).click();
+  await page.getByRole('button', { name: 'Hit the mall' }).click();
+  await expect(icons).toHaveCount(6);
+  const after = await names.allTextContents();
+  expect(after).toHaveLength(6);
+  expect(after.every(name => !before.includes(name))).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test('two humans hand off cleanly with keyboard-accessible destinations and no overflow', async ({ page }) => {
   await newRace(page, ['human', 'human']);
   await page.getByRole('button', { name: "I'm ready" }).click();

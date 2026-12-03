@@ -57,6 +57,34 @@ describe('mall graph and list generation', () => {
     }
     expect(() => createGame([{ name: 'solo', control: 'human' }])).toThrow('two to four');
   });
+  it('chooses products from each store catalog and keeps them fixed throughout a race', () => {
+    const catalogs = structuredClone(stores);
+    for (let seed = 1; seed <= 25; seed++) {
+      const state = setup('human', 4, seed);
+      for (const store of stores) {
+        expect(store.items).toContainEqual(state.inventory[store.id]);
+        expect(store.items).not.toContain(state.inventory[store.id]);
+      }
+      const spun = act(act(state, { type: 'ready' }), { type: 'spin' }, seeded(seed));
+      expect(spun.inventory).toEqual(state.inventory);
+    }
+    expect(stores).toEqual(catalogs);
+  });
+  it('changes every store product on consecutive races, even with identical random draws', () => {
+    const config = [{ name: 'One', control: 'human' as const }, { name: 'Two', control: 'human' as const }];
+    let previous = createGame(config, seeded(42));
+    for (let race = 0; race < 12; race++) {
+      const previousInventory = structuredClone(previous.inventory);
+      const next = createGame(config, seeded(42), previous.inventory);
+      for (const store of stores) {
+        expect(next.inventory[store.id].name).not.toBe(previous.inventory[store.id].name);
+        expect(next.inventory[store.id].artFrame).not.toBe(previous.inventory[store.id].artFrame);
+        expect(store.items).toContainEqual(next.inventory[store.id]);
+      }
+      expect(previous.inventory).toEqual(previousInventory);
+      previous = next;
+    }
+  });
 });
 
 describe('legal turns and purchases', () => {
@@ -94,6 +122,8 @@ describe('legal turns and purchases', () => {
     const next = act(state, { type: 'buy' });
     expect(next.players[0].cash).toBe(200 - store.price);
     expect(next.players[0].bought).toEqual([store.id]);
+    expect(next.message).toContain(state.inventory[store.id].name);
+    expect(next.inventory).toEqual(state.inventory);
     expect(state.players[0].bought).toEqual([]);
     expect(next.current).toBe(1);
     expect(() => act(next, { type: 'buy' })).toThrow();
