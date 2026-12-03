@@ -100,9 +100,11 @@ test('map cards and walkway spaces select their real legal destinations', async 
   }
   const canvas = page.locator('canvas');
   const size = await canvas.boundingBox();
-  const leftX = 16 + Math.min(290, (size!.width - 80) / 2) / 2;
+  const width = Math.min(290, (size!.width - 96) / 2);
+  const leftX = 12 + width / 2;
+  const walkwayX = 12 + width + 12;
   const rowGap = (size!.height - 164) / 5;
-  await canvas.click({ position: { x: leftX, y: 82 + rowGap / 2 } });
+  await canvas.click({ position: { x: walkwayX, y: 82 + rowGap / 2 } });
   await expect(page.locator('#destination')).toHaveValue('0-walk-0');
   await canvas.click({ position: { x: leftX, y: 82 + rowGap } });
   await expect(page.locator('#destination')).toHaveValue('0-1');
@@ -126,9 +128,13 @@ test('the map remains usable at narrow phone widths', async ({ page }) => {
   await expect(page.locator('#destination')).toBeVisible();
   const canvas = page.locator('canvas');
   const size = await canvas.boundingBox();
-  const cardWidth = Math.min(290, (size!.width - 80) / 2);
-  expect(cardWidth).toBeGreaterThan(100);
-  await canvas.click({ position: { x: 16 + cardWidth / 2, y: 82 + (size!.height - 164) / 5 } });
+  const cardWidth = Math.min(290, (size!.width - 96) / 2);
+  expect(cardWidth).toBeGreaterThanOrEqual(95);
+  await canvas.click({ position: { x: size!.width / 2, y: 82 } });
+  await expect(page.locator('#destination')).toHaveValue('0-walk-11');
+  await canvas.click({ position: { x: 12 + cardWidth + 12, y: 82 } });
+  await expect(page.locator('#destination')).toHaveValue('0-0');
+  await canvas.click({ position: { x: 12 + cardWidth / 2, y: 82 + (size!.height - 164) / 5 } });
   await expect(page.locator('#destination')).toHaveValue('0-1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });

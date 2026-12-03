@@ -13,7 +13,7 @@ Aim for a 10–15 minute session; actual length depends on decisions and luck.
 1. Start with **$200 cash** and a Cash Flash ATM card.
 2. Spin **1–6**, then choose a stop reachable in up to that many steps.
    Staying put is allowed. Only the final stop triggers an action.
-3. Use **ESC** or **LIFT** links to cross between floors for one step.
+3. Use the **Escalator** or **Elevator** to cross between floors for one step.
 4. Buy an outstanding list item with cash. Buying ends your turn.
 5. Visit an ATM for **$100 per visit**, repeatable without debt or a limit.
    Withdrawing ends your turn. Bank closures temporarily block withdrawals.
@@ -30,7 +30,7 @@ takes your balance below zero. No return to parking is required to win.
 ### Controls and accessibility
 
 - Select a highlighted board stop, then confirm **Go to this stop**.
-- The directory-style map shows each floor as a loop: follow the connecting
+- The top-down mall map shows each floor as a loop: follow the connecting
   paths and circular walkway spaces. Reachable stops are outlined in mint;
   their numbers show how many steps they cost. **!** marks an item on your list.
 - On a narrow screen, **Choose on the map** jumps from the turn controls to
@@ -95,8 +95,8 @@ or endorsed by the creators or publishers of Mall Madness. It contains no
 Hasbro or Milton Bradley logos, game art, or other supplied assets.
 
 `public/assets/neon-mall.png` was generated with Copilot image generation for
-this game. It appears in the welcome screen and both mall decks. The interactive
-store facades, paths, labels, and tokens are drawn separately in Phaser.
+this game and appears in the welcome screen. The interactive top-down mall,
+stores, paths, labels, and tokens are drawn separately in Phaser.
 The art prompt requested an original isometric two-floor neon 80s/90s mall
 diorama with boutique storefronts, colorful awnings, palms, a fountain,
 escalators, magenta/cyan lighting, and a midnight background, with **no text,
