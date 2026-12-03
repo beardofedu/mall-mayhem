@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { board, nodes, route, type MallNode } from '../game/board';
 import { currentPlayer, isClosed, price, type GameState } from '../game/rules';
 
+export type FloorView = 'all' | '0' | '1';
 export const playerColors = [0xff6ac1, 0x52e6d3, 0xffcb66, 0xa999ff];
 const centers = [{ x: 290, y: 270 }, { x: 820, y: 270 }];
 const textStyle = { fontFamily: 'Arial, sans-serif', color: '#f5f2ff', fontSize: '13px' };
@@ -11,19 +12,20 @@ export class MallScene extends Phaser.Scene {
   private tokens: Phaser.GameObjects.Container[] = [];
   private state?: GameState;
   private select: (id: string) => void;
+  private onViewChange: (floor: FloorView) => void;
   private selection?: string;
   private ready = false;
-  private focus: 'all' | '0' | '1' = 'all';
+  private focus: FloorView = '0';
   private zoomFactor = 1;
   private drag?: { x: number; y: number; scrollX: number; scrollY: number };
-  constructor(select: (id: string) => void) {
+  constructor(select: (id: string) => void, onViewChange: (floor: FloorView) => void) {
     super('mall');
     this.select = select;
+    this.onViewChange = onViewChange;
   }
   preload() { this.load.image('mall-art', `${import.meta.env.BASE_URL}assets/neon-mall.png`); }
   create() {
     this.ready = true;
-    if (this.scale.width < 650) this.focus = '0';
     this.scale.on('resize', () => this.fit());
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       this.drag = { x: pointer.x, y: pointer.y, scrollX: this.cameras.main.scrollX, scrollY: this.cameras.main.scrollY };
@@ -36,6 +38,7 @@ export class MallScene extends Phaser.Scene {
     });
     this.input.on('wheel', (_pointer: unknown, _objects: unknown, _dx: number, dy: number) => this.zoom(dy > 0 ? -0.1 : 0.1));
     this.fit();
+    this.onViewChange(this.focus);
     if (this.state) this.draw(this.state);
     document.getElementById('board-loading')?.remove();
   }
@@ -49,22 +52,38 @@ export class MallScene extends Phaser.Scene {
     const width = this.scale.width;
     const height = this.scale.height;
     const single = this.focus !== 'all';
-    const baseZoom = Math.min(width / (single ? 530 : 1130), height / 570);
+    const baseZoom = Math.min(width / (single ? 560 : 1130), height / 530);
     camera.setZoom(baseZoom * this.zoomFactor);
     camera.centerOn(single ? centers[Number(this.focus)].x : 555, 300);
   }
-  view(floor: 'all' | '0' | '1') { this.focus = floor; this.zoomFactor = 1; this.fit(); }
+  view(floor: FloorView) {
+    this.focus = floor;
+    this.zoomFactor = 1;
+    this.fit();
+    this.onViewChange(floor);
+    if (this.state) this.draw(this.state, this.selection);
+  }
   zoom(amount: number) { this.zoomFactor = Phaser.Math.Clamp(this.zoomFactor + amount, 0.7, 2.2); this.fit(); }
   cancelAnimation() { if (this.ready) this.tweens.killAll(); }
   draw(state: GameState, selection?: string) {
+    const followPlayer = !this.state || this.state.current !== state.current
+      || currentPlayer(this.state).position !== currentPlayer(state).position;
     this.state = state;
     this.selection = selection;
+    if (followPlayer) {
+      this.focus = String(board.get(currentPlayer(state).position)!.floor) as FloorView;
+      this.zoomFactor = 1;
+      this.fit();
+    }
+    this.onViewChange(this.focus);
     if (!this.ready) return;
     this.layer?.destroy(true);
     this.layer = this.add.container(0, 0);
     this.tokens = [];
     const add = <T extends Phaser.GameObjects.GameObject>(object: T): T => { this.layer!.add(object); return object; };
+    const visibleNodes = nodes.filter(node => this.focus === 'all' || String(node.floor) === this.focus);
     for (const [floor, center] of centers.entries()) {
+      if (this.focus !== 'all' && String(floor) !== this.focus) continue;
       const deck = add(this.add.graphics());
       const corners = [
         new Phaser.Geom.Point(center.x, center.y - 145),
@@ -82,7 +101,7 @@ export class MallScene extends Phaser.Scene {
       add(this.add.text(center.x, 96, '6 BOUTIQUES  ·  ATM  ·  MALL MOMENTS', { ...textStyle, fontSize: '10px', color: '#8f8ba9' }).setOrigin(0.5));
     }
     const paths = add(this.add.graphics());
-    for (const node of nodes) {
+    for (const node of visibleNodes) {
       for (const link of node.links) {
         const other = board.get(link)!;
         if (other.floor !== node.floor || node.id > other.id) continue;
@@ -95,12 +114,13 @@ export class MallScene extends Phaser.Scene {
       const path = route(currentPlayer(state).position, selection);
       for (let i = 1; i < path.length; i++) {
         const a = this.point(board.get(path[i - 1])!), b = this.point(board.get(path[i])!);
+        if (this.focus !== 'all' && (String(board.get(path[i - 1])!.floor) !== this.focus || String(board.get(path[i])!.floor) !== this.focus)) continue;
         paths.lineStyle(4, 0x5be5d5, 0.95).lineBetween(a.x, a.y, b.x, b.y);
       }
     }
     const player = currentPlayer(state);
     const needed = player.list.filter(id => !player.bought.includes(id));
-    const sorted = [...nodes].sort((a, b) => this.point(a).y - this.point(b).y);
+    const sorted = [...visibleNodes].sort((a, b) => this.point(a).y - this.point(b).y);
     for (const node of sorted) {
       const pathPoint = this.point(node);
       const p = { ...pathPoint };
@@ -166,23 +186,31 @@ export class MallScene extends Phaser.Scene {
     for (const entry of state.players) {
       const p = this.point(board.get(entry.position)!);
       const token = this.add.container(p.x + (entry.id % 2 ? 13 : -13), p.y + 10 + Math.floor(entry.id / 2) * 14);
+      token.setVisible(this.focus === 'all' || String(board.get(entry.position)!.floor) === this.focus);
       token.add(this.add.ellipse(0, 7, 22, 9, 0x000000, 0.5));
       token.add(this.add.circle(0, 0, entry.id === state.current ? 13 : 10, playerColors[entry.id]).setStrokeStyle(2, 0xffffff));
       token.add(this.add.text(0, 0, String(entry.id + 1), { ...textStyle, color: '#151026', fontSize: '12px', fontStyle: 'bold' }).setOrigin(0.5));
       add(token);
-      this.tokens.push(token);
+      this.tokens[entry.id] = token;
     }
-    for (const center of centers) {
+    for (const [floor, center] of centers.entries()) {
+      if (this.focus !== 'all' && String(floor) !== this.focus) continue;
       add(this.add.text(center.x, 550, 'ESC / LIFT: 1 STEP   ·   ! ON YOUR LIST', { ...textStyle, fontSize: '11px', color: '#b0aac7' }).setOrigin(0.5));
     }
   }
   async animateMove(player: number, from: string, to: string) {
     if (!this.ready || !this.tokens[player]) return;
-    const token = this.tokens[player];
     const steps = route(from, to).slice(1);
+    if (this.focus !== 'all') this.view(String(board.get(from)!.floor) as FloorView);
     for (const id of steps) {
+      const floor = String(board.get(id)!.floor) as FloorView;
+      const crossingFloors = this.focus !== 'all' && this.focus !== floor;
+      if (crossingFloors) this.view(floor);
+      const token = this.tokens[player];
       if (!token.active) return;
       const point = this.point(board.get(id)!);
+      token.setVisible(true);
+      if (crossingFloors) token.setPosition(point.x, point.y + 10);
       await new Promise<void>(resolve => {
         this.tweens.add({ targets: token, x: point.x, y: point.y + 10, duration: 130, ease: 'Sine.easeInOut', onComplete: () => resolve(), onStop: () => resolve() });
       });

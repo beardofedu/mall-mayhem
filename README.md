@@ -32,8 +32,13 @@ takes your balance below zero. No return to parking is required to win.
 - Select a highlighted board stop, then confirm **Go to this stop**.
 - The destination selector offers the same legal moves using keyboard controls.
   A star marks a missing list item.
-- Drag to pan; use **All / L1 / L2** to fit the board and **+ / −** to zoom.
-  Mouse-wheel zoom is also supported. Mobile starts focused on Level 1.
+- The larger map shows **one floor at a time** by default. Switch between
+  **Level 1 / Level 2** to explore, or use **Overview** to see both.
+  Switching the view does not move your shopper or spend movement.
+- The map follows the active shopper at turn changes and floor crossings.
+  Selecting a destination from the dropdown reveals its floor automatically.
+  Drag to pan, use **+ / −** or the mouse wheel to zoom, and click a floor
+  button again to refit it.
 - **How to play** opens the rules. **New race** asks before discarding progress.
 - DJ Dayglow's announcements always appear as text. **Voice on** opts into
   your browser's Web Speech voice. Voice support varies; text-only play is

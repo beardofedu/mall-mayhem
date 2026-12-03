@@ -49,6 +49,41 @@ test('two humans hand off cleanly with keyboard-accessible destinations and no o
   await expect(page.locator('canvas')).toBeVisible();
 });
 
+test('enlarged floor views switch without moving the shopper and follow cross-floor moves', async ({ page, isMobile }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await newRace(page, ['human', 'human']);
+  const level1 = page.getByRole('button', { name: 'Focus level 1' });
+  const level2 = page.getByRole('button', { name: 'Focus level 2' });
+  await expect(level1).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#floor-status')).toContainText('Viewing Level 1');
+  const bounds = await page.locator('#board').boundingBox();
+  expect(bounds!.height).toBeGreaterThanOrEqual(isMobile ? 400 : 600);
+  const firstFloor = await page.locator('canvas').screenshot();
+  await level2.click();
+  await expect(level2).toHaveAttribute('aria-pressed', 'true');
+  await expect(level1).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#floor-status')).toContainText('Viewing Level 2');
+  await expect(page.locator('#shopper-location')).toHaveText('You · Level 1');
+  expect(firstFloor.equals(await page.locator('canvas').screenshot())).toBe(false);
+  await page.getByRole('button', { name: 'Show both floors' }).click();
+  await expect(page.locator('#floor-status')).toContainText('Both floors');
+  await level1.click();
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Spin to shop' }).click();
+  await page.locator('#destination').selectOption('1-0');
+  await expect(level2).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#shopper-location')).toHaveText('You · Level 1');
+  await page.getByRole('button', { name: 'Go to this stop' }).click();
+  await expect(page.locator('#shopper-location')).toHaveText('You · Level 2');
+  await expect(level2).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Skip / end turn' }).click();
+  await expect(level1).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#shopper-location')).toHaveText('Jade · Level 1');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test('all-AI race reaches a winner through the live turn flow', async ({ page }) => {
   test.setTimeout(240000);
   await page.clock.install();

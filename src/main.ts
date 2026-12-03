@@ -3,7 +3,7 @@ import { Announcer } from './audio/announcer';
 import { board, nodes, reachable, route, stores } from './game/board';
 import { chooseAction } from './game/ai';
 import { act, bankClosed, createGame, currentPlayer, eventDescription, eventTargets, eventTitle, isClosed, price, purchaseProblem, remaining, type Action, type Difficulty, type GameState, type PlayerConfig } from './game/rules';
-import { MallScene } from './scenes/MallScene';
+import { MallScene, type FloorView } from './scenes/MallScene';
 import './style.css';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -31,7 +31,9 @@ $('app').innerHTML = `
     <section id="scoreboard" class="scoreboard" aria-label="Player standings"></section>
     <div class="game-layout">
       <section class="mall-panel" aria-label="Interactive mall board">
-        <div class="panel-top"><div><span class="live-dot"></span><strong>THE MALL DIRECTORY</strong><span class="muted small"> / LIVE</span></div><div class="floor-controls" aria-label="Board view"><button data-view="all" aria-label="Show both floors">All</button><button data-view="0" aria-label="Focus level 1">L1</button><button data-view="1" aria-label="Focus level 2">L2</button><button data-zoom="-0.2" aria-label="Zoom out">−</button><button data-zoom="0.2" aria-label="Zoom in">+</button></div></div>
+        <div class="panel-top"><div><span class="live-dot"></span><strong>THE MALL DIRECTORY</strong><span class="muted small"> / LIVE</span></div><span class="muted small">SWITCH FLOORS TO EXPLORE</span></div>
+        <div class="map-toolbar"><div class="floor-tabs" role="group" aria-label="Choose a floor"><button data-view="0" aria-label="Focus level 1" aria-pressed="true"><strong>Level 1</strong><span>The Neon Walk</span></button><button data-view="1" aria-label="Focus level 2" aria-pressed="false"><strong>Level 2</strong><span>The Upper Deck</span></button></div><div class="floor-controls" aria-label="Map controls"><button data-view="all" aria-label="Show both floors" aria-pressed="false">Overview</button><button data-zoom="-0.2" aria-label="Zoom out">−</button><button data-zoom="0.2" aria-label="Zoom in">+</button></div></div>
+        <div class="map-status"><span id="floor-status" role="status">Viewing Level 1 · The Neon Walk</span><span id="shopper-location"></span></div>
         <div id="board"><p id="board-loading">Opening the mall…</p></div>
         <div class="board-bottom"><span><i class="legend-dot pink"></i> Shops <i class="legend-dot mint"></i> ATM <i class="legend-dot gold"></i> Events</span><span>Drag to pan · select a stop</span></div>
         <div class="announcer"><div class="announcer-icon">PA</div><div><div class="eyebrow">DJ DAYGLOW <span> / MALL RADIO</span></div><p id="announcement" role="status">Welcome to the neon shopping showdown. Your next great find is waiting.</p><small id="voice-status">${announcer.status}</small></div><span class="equalizer">▂ ▆ ▃ █ ▅</span></div>
@@ -44,7 +46,7 @@ $('app').innerHTML = `
   <dialog id="setup-dialog" class="setup-dialog" aria-labelledby="setup-title"></dialog>
   <dialog id="rules-dialog" aria-labelledby="rules-title"><div class="dialog-body"><div class="eyebrow">YOUR QUICK-START DIRECTORY</div><h2 id="rules-title">Shop till you <em>win.</em></h2>
     <div class="rules-grid"><article><b>01 / Spin & stroll</b><p>Spin 1–6, then choose a stop up to that many steps away. You can stay put. Only your final stop triggers an action. Cross floors at ESC or LIFT for one step.</p></article><article><b>02 / Bag six finds</b><p>Each list has three items on each floor. Buy only what you need, with cash. Your sixth purchase wins immediately. No trip back to the entrance.</p></article><article><b>03 / Flash your card</b><p>Start with $200 and an ATM card. Each ATM visit can withdraw $100 with no limit or debt. A withdrawal ends your turn; closures last one round.</p></article><article><b>04 / Expect the unexpected</b><p>Stop on ? for a mall moment. Sales take 30% off; clearance takes 50% off the next purchase. Offers last up to two rounds and don't stack. Teleports/swaps don't trigger landing actions.</p></article></div>
-    <p class="muted">One round is one turn per shopper. Effect counters show remaining player turns. AI difficulty changes planning, never luck or cash. Voice is optional and uses your browser's standard voice. Drag the board to pan; use L1/L2 and +/− to focus. All destinations are also available in the keyboard-friendly turn selector.</p><button class="primary" data-command="close-rules">Let's shop</button></div></dialog>
+    <p class="muted">One round is one turn per shopper. Effect counters show remaining player turns. AI difficulty changes planning, never luck or cash. Voice is optional and uses your browser's standard voice. Use the Level 1 / Level 2 buttons to explore one enlarged floor at a time, or Overview for both. Switching the view never moves your shopper; cross floors at ESC or LIFT. The map follows the active shopper at each turn and floor crossing. Drag to pan and use +/− to zoom. All destinations are also available in the keyboard-friendly turn selector.</p><button class="primary" data-command="close-rules">Let's shop</button></div></dialog>
   <dialog id="restart-dialog" aria-labelledby="restart-title"><div class="dialog-body"><h2 id="restart-title">Leave this race?</h2><p>Your current shopping progress will be lost.</p><div class="button-row"><button class="quiet" data-command="cancel-restart">Keep shopping</button><button class="primary" data-command="confirm-restart">New race</button></div></div></dialog>
 `;
 
@@ -60,7 +62,7 @@ const scene = new MallScene(id => {
   renderPanel();
   scene.draw(state, selected);
   if (window.innerWidth <= 800) $('turn-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-});
+}, updateMapView);
 const phaser = new Phaser.Game({
   type: Phaser.AUTO, parent: 'board', transparent: true, antialias: true,
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
@@ -88,6 +90,7 @@ function renderSetup() {
     busy = false;
     selected = undefined;
     state = createGame(lastConfig.slice(0, count));
+    scene.view('0');
     $<HTMLDialogElement>('setup-dialog').close();
     render();
     announcer.speak(state.message);
@@ -115,6 +118,7 @@ function render() {
 }
 
 function renderPanel() {
+  updateMapView();
   if (!state) {
     $('turn-panel').innerHTML = `<div class="eyebrow">YOUR NEXT GREAT FIND</div><h2>The mall awaits.</h2><p class="muted">Meet your rivals, grab your list, and chase the neon.</p>`;
     return;
@@ -196,7 +200,7 @@ function scheduleAI() {
 $('app').addEventListener('click', event => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
   if (!button || button.disabled) return;
-  if (button.dataset.view) { scene.view(button.dataset.view as 'all' | '0' | '1'); return; }
+  if (button.dataset.view) { scene.view(button.dataset.view as FloorView); return; }
   if (button.dataset.zoom) { scene.zoom(Number(button.dataset.zoom)); return; }
   const command = button.dataset.command;
   if (command === 'rules') { $<HTMLDialogElement>('rules-dialog').showModal(); return; }
@@ -225,9 +229,20 @@ $('turn-panel').addEventListener('change', event => {
   if ((event.target as HTMLElement).id !== 'destination' || !state) return;
   selected = (event.target as HTMLSelectElement).value || undefined;
   renderPanel();
+  if (selected) scene.view(String(board.get(selected)!.floor) as FloorView);
   scene.draw(state, selected);
   $<HTMLSelectElement>('destination').focus();
 });
+function updateMapView(view?: FloorView) {
+  if (view) {
+    document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach(button => {
+      button.setAttribute('aria-pressed', String(button.dataset.view === view));
+    });
+    $('floor-status').textContent = view === 'all' ? 'Overview · Both floors' : `Viewing Level ${Number(view) + 1} · ${view === '0' ? 'The Neon Walk' : 'The Upper Deck'}`;
+  }
+  document.querySelectorAll<HTMLButtonElement>('[data-view], [data-zoom]').forEach(button => { button.disabled = busy; });
+  $('shopper-location').textContent = state ? `${currentPlayer(state).name} · Level ${board.get(currentPlayer(state).position)!.floor + 1}` : '';
+}
 window.addEventListener('announcer-error', event => {
   $('voice').textContent = 'Voice off';
   $('voice-status').textContent = (event as CustomEvent<string>).detail;
