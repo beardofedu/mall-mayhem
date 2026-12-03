@@ -55,6 +55,12 @@ takes your balance below zero. No return to parking is required to win.
 - DJ Dayglow's announcements always appear as text. **Voice on** opts into
   your browser's Web Speech voice. Voice support varies; text-only play is
   fully supported. No external speech service or real-person voice imitation.
+- **Mall radio** starts with each race and plays original synth-pop generated
+  live with the Web Audio API (no music files). The equalizer reacts to the
+  actual audio. When a shopper draws a mall moment card or wins, DJ Dayglow cuts
+  in: the music ducks, an air horn blasts, and an over-the-top hype line is
+  shown and spoken, then the music comes back. AI turns pause until the break
+  ends. Use **Radio on/off** in the DJ panel; the choice is remembered.
 
 Easy AI picks among useful moves. Medium plans affordable routes and ATM visits.
 Hard adds short lookahead and expiring-offer priorities. All use identical

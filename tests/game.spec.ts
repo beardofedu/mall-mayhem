@@ -159,6 +159,7 @@ test('map cards and walkway spaces select their real legal destinations', async 
 });
 
 test('the map remains usable at narrow phone widths', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 320, height: 700 });
   await newRace(page, ['human', 'human']);
   await page.getByRole('button', { name: "I'm ready" }).click();
@@ -173,11 +174,15 @@ test('the map remains usable at narrow phone widths', async ({ page }) => {
   const size = await canvas.boundingBox();
   const cardWidth = Math.min(290, (size!.width - 96) / 2);
   expect(cardWidth).toBeGreaterThanOrEqual(95);
-  await canvas.click({ position: { x: size!.width / 2, y: 82 } });
+  const tap = async (x: number, y: number) => {
+    await canvas.evaluate(element => element.scrollIntoView({ block: 'start' }));
+    await canvas.click({ position: { x, y } });
+  };
+  await tap(size!.width / 2, 82);
   await expect(page.locator('#destination')).toHaveValue('0-walk-11');
-  await canvas.click({ position: { x: 12 + cardWidth + 12, y: 82 } });
+  await tap(12 + cardWidth + 12, 82);
   await expect(page.locator('#destination')).toHaveValue('0-0');
-  await canvas.click({ position: { x: 12 + cardWidth / 2, y: 82 + (size!.height - 164) / 5 } });
+  await tap(12 + cardWidth / 2, 82 + (size!.height - 164) / 5);
   await expect(page.locator('#destination')).toHaveValue('0-1');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
@@ -262,6 +267,8 @@ test('humans can land on an event and resolve its choice through the UI', async 
     await page.getByRole('button', { name: 'Skip / end turn' }).click();
   }
   await expect(page.locator('.event-card')).toBeVisible();
+  await expect(page.locator('#radio-panel')).toHaveClass(/on-air/);
+  await expect(page.locator('#on-air-line')).toContainText('mall moment');
   if (await page.locator('#event-target').count()) {
     const value = await page.locator('#event-target option').last().getAttribute('value');
     await page.locator('#event-target').selectOption(value!);
@@ -284,4 +291,17 @@ test('restarting cancels an in-flight spin and queued AI work', async ({ page })
   await expect(page.getByRole('heading', { name: 'Pass to You' })).toBeVisible();
   await expect(page.locator('#destination')).toHaveCount(0);
   await expect(page.locator('#scoreboard .bag-count').first()).toContainText('0');
+});
+
+test('mall radio plays with a live equalizer and remembers being switched off', async ({ page }) => {
+  await newRace(page, ['human', 'human']);
+  const toggle = page.locator('#radio');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#now-playing')).toContainText('Now playing');
+  const levels = () => page.locator('#equalizer i').evaluateAll(bars => bars.map(bar => (bar as HTMLElement).style.getPropertyValue('--level')).join(','));
+  await expect.poll(async () => new Set([await levels(), await levels(), await levels()]).size, { timeout: 5000 }).toBeGreaterThan(1);
+  await toggle.click();
+  await expect(toggle).toHaveText('Radio off');
+  await newRace(page, ['human', 'human']);
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });

@@ -479,11 +479,98 @@ main {
   font-size:9px;
   color:#8c819f
 }
+.announcer-copy {
+  min-width:0
+}
+.announcer .eyebrow .on-air-badge {
+  display:none;
+  margin-left:8px;
+  padding:2px 6px;
+  border-radius:4px;
+  background:#ff2e88;
+  color:#fff;
+  letter-spacing:1.5px;
+  animation:on-air-blink .5s steps(2) infinite
+}
+.on-air-line {
+  font-family:Outfit;
+  font-weight:800;
+  font-size:14px!important;
+  line-height:1.45!important;
+  color:#fff!important;
+  text-shadow:0 0 12px #ff2e88
+}
+.now-playing {
+  display:block;
+  margin-top:2px;
+  color:var(--mint)!important;
+  opacity:.8
+}
+.radio-controls {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:8px;
+  flex-shrink:0
+}
+.radio-toggle[aria-pressed="true"] {
+  border-color:#66e8d266;
+  color:var(--mint)
+}
 .equalizer {
-  font-size:16px;
-  letter-spacing:2px;
-  color:var(--pink);
-  opacity:.5
+  display:flex;
+  align-items:flex-end;
+  gap:3px;
+  height:30px
+}
+.equalizer i {
+  width:4px;
+  height:100%;
+  border-radius:2px;
+  background:linear-gradient(to top,var(--mint),var(--pink));
+  transform-origin:bottom;
+  transform:scaleY(var(--level,.15));
+  opacity:.45;
+  animation:eq-idle 1.6s ease-in-out infinite alternate
+}
+.equalizer i:nth-child(2n) { animation-duration:1.1s }
+.equalizer i:nth-child(3n) { animation-duration:1.9s; animation-delay:-.4s }
+.equalizer i:nth-child(4n+1) { animation-delay:-.8s }
+.radio-live .equalizer i {
+  animation:none;
+  opacity:1;
+  transition:transform 70ms linear;
+  box-shadow:0 0 8px #ff73c555
+}
+.announcer.on-air {
+  background:linear-gradient(100deg,#ff2e8833,#7a3cff22);
+  box-shadow:inset 0 0 0 2px #ff2e88aa;
+  animation:on-air-flash .6s ease-in-out infinite alternate
+}
+.announcer.on-air .on-air-badge {
+  display:inline-block
+}
+.announcer.on-air .announcer-icon {
+  background:#ff2e88;
+  color:#fff;
+  transform:rotate(-8deg) scale(1.12)
+}
+.announcer.on-air .equalizer i {
+  background:linear-gradient(to top,#ffd166,#ff2e88)
+}
+.announcer.on-air #announcement {
+  display:none
+}
+@keyframes eq-idle {
+  from { transform:scaleY(.12) }
+  to { transform:scaleY(.5) }
+}
+@keyframes on-air-blink {
+  to { opacity:.35 }
+}
+@keyframes on-air-flash {
+  from { box-shadow:inset 0 0 0 2px #ff2e88aa }
+  to { box-shadow:inset 0 0 0 2px #ffd166cc,0 0 22px #ff2e8855 }
 }
 .turn-panel {
   padding:22px;
@@ -739,7 +826,7 @@ select {
   border:1px solid #ffffff14;
   border-radius:9px;
   background-color:#241e35;
-  background-image:url('/assets/shopping-items.webp');
+  background-image:var(--shopping-items-art);
   background-size:600% 600%;
   background-position:calc(var(--item-col) * 100% / 5) calc(var(--item-row) * 100% / 5);
   background-repeat:no-repeat
@@ -1271,7 +1358,7 @@ dialog::backdrop {
     margin:15px 0
   }
   .equalizer {
-    display:none
+    height:22px
   }
   .floor-controls button {
     min-width:36px;

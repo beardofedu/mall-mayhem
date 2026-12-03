@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { Announcer } from './audio/announcer';
+import { hypeLine } from './audio/hype';
+import { MallRadio } from './audio/radio';
 import { board, nodes, reachable, route, stores, type ShoppingItem } from './game/board';
 import { chooseAction } from './game/ai';
 import { act, bankClosed, createGame, currentPlayer, eventDescription, eventTargets, eventTitle, isClosed, price, purchaseProblem, remaining, type Action, type Difficulty, type GameState, type PlayerConfig } from './game/rules';
@@ -9,8 +11,15 @@ import './style.css';
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const escape = (text: string) => text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 const art = `${import.meta.env.BASE_URL}assets/neon-mall.png`;
+document.documentElement.style.setProperty('--shopping-items-art', `url('${import.meta.env.BASE_URL}assets/shopping-items.webp')`);
 const itemGraphic = (item: ShoppingItem) => `<span class="item-art" aria-hidden="true" style="--item-col:${item.artFrame % 6};--item-row:${Math.floor(item.artFrame / 6)}"></span>`;
 const announcer = new Announcer();
+const radio = new MallRadio();
+const RADIO_PREF = 'mall-mayhem-radio';
+const radioWanted = () => { try { return localStorage.getItem(RADIO_PREF) !== 'off'; } catch { return true; } };
+let onAir = false;
+let airSeq = 0;
+let pendingLine: string | undefined;
 let state: GameState | undefined;
 let selected: string | undefined;
 let busy = false;
@@ -37,7 +46,7 @@ $('app').innerHTML = `
         <div class="map-status"><span id="floor-status" role="status">Viewing Level 1 · The Neon Walk</span><span id="shopper-location"></span></div>
         <div id="board"><p id="board-loading">Opening the mall…</p></div>
         <div class="board-bottom"><span><i class="legend-dot mint"></i> Reachable · number = steps <i class="legend-dot gold"></i> ! = on your list</span><span>Follow the path · tap a stop</span></div>
-        <div class="announcer"><div class="announcer-icon">PA</div><div><div class="eyebrow">DJ DAYGLOW <span> / MALL RADIO</span></div><p id="announcement" role="status">Welcome to the neon shopping showdown. Your next great find is waiting.</p><small id="voice-status">${announcer.status}</small></div><span class="equalizer">▂ ▆ ▃ █ ▅</span></div>
+        <div class="announcer" id="radio-panel"><div class="announcer-icon">PA</div><div class="announcer-copy"><div class="eyebrow">DJ DAYGLOW <span> / MALL RADIO</span><b class="on-air-badge">● ON AIR</b></div><p id="on-air-line" class="on-air-line" role="alert" hidden></p><p id="announcement" role="status">Welcome to the neon shopping showdown. Your next great find is waiting.</p><small id="voice-status">${announcer.status}</small><small id="now-playing" class="now-playing">${radio.available ? 'Radio off' : 'Radio unavailable'}</small></div><div class="radio-controls"><div class="equalizer" id="equalizer" aria-hidden="true">${'<i></i>'.repeat(9)}</div><button class="quiet radio-toggle" id="radio" data-command="radio" aria-pressed="false" ${radio.available ? '' : 'disabled'}>Radio off</button></div></div>
       </section>
       <aside id="turn-panel" class="turn-panel" aria-label="Turn controls"></aside>
     </div>
@@ -62,14 +71,14 @@ const scene = new MallScene(id => {
   error = '';
   renderPanel();
   scene.draw(state, selected);
-  if (window.innerWidth <= 800) $('turn-panel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (window.innerWidth <= 800) $('turn-panel').scrollIntoView({ behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }, updateMapView);
 const phaser = new Phaser.Game({
   type: Phaser.AUTO, parent: 'board', transparent: true, antialias: true,
   scale: { mode: Phaser.Scale.RESIZE, width: '100%', height: '100%' },
   scene: [scene], audio: { noAudio: true },
 });
-window.addEventListener('pagehide', () => { announcer.cancel(); clearTimeout(aiTimer); phaser.destroy(true); }, { once: true });
+window.addEventListener('pagehide', () => { announcer.cancel(); radio.stop(); clearTimeout(aiTimer); phaser.destroy(true); }, { once: true });
 
 function renderSetup() {
   $('setup-dialog').innerHTML = `<div class="setup-art" style="background-image:url('${art}')"><span class="art-badge">WELCOME TO YOUR NEW OBSESSION</span><div><span class="eyebrow">A LITTLE NOSTALGIA. A LOT OF NEON.</span><h2>Mall<br><em>Mayhem.</em></h2><p>Your shopping list is ready.<br>Your rivals? Not so much.</p></div></div><form id="setup-form" class="setup-form"><div class="eyebrow">LOCAL MULTIPLAYER + AI</div><h2 id="setup-title">Meet the shoppers.</h2><p class="muted">Pass the screen or race the bots. First to bag all six finds wins.</p><label class="count-label" for="player-count">Shopping party <select id="player-count"><option value="2">2 shoppers</option><option value="3">3 shoppers</option><option value="4" selected>4 shoppers</option></select></label><div id="player-inputs">${lastConfig.map((p, i) => `<div class="player-input" data-player="${i}"><span class="player-number p${i}">${i + 1}</span><input aria-label="Shopper ${i + 1} name" id="name-${i}" maxlength="20" value="${escape(p.name)}" required><select aria-label="Shopper ${i + 1} control" id="control-${i}">${(['human', 'easy', 'medium', 'hard'] as const).map(control => `<option value="${control}" ${control === p.control ? 'selected' : ''}>${control === 'human' ? 'Local human' : `${control[0].toUpperCase() + control.slice(1)} AI`}</option>`).join('')}</select></div>`).join('')}</div><div class="setup-note"><span>✦</span> $200 cash + ATM card each · 6 unique finds · 2 neon floors</div><button class="primary start-button" type="submit">Hit the mall <span>→</span></button><p class="setup-fine">Original stores. Original art. Maximum shopping drama.<br>No accounts, downloads, or real money required.</p></form>`;
@@ -94,7 +103,8 @@ function renderSetup() {
     scene.view('0');
     $<HTMLDialogElement>('setup-dialog').close();
     render();
-    announcer.speak(state.message);
+    if (radioWanted()) void setRadio(true);
+    void announcer.speak(state.message);
     scheduleAI();
   });
 }
@@ -102,6 +112,7 @@ function renderSetup() {
 function showSetup() {
   generation++;
   clearTimeout(aiTimer);
+  endOnAir();
   announcer.cancel();
   scene.cancelAnimation();
   renderSetup();
@@ -186,16 +197,76 @@ async function dispatch(action: Action) {
   busy = false;
   selected = undefined;
   render();
-  if (previous.message !== next.message) announcer.speak(next.message);
+  const hype = radio.playing ? hypeLine(previous, next) : undefined;
+  if (hype) void goOnAir(hype, next.message);
+  else if (previous.message !== next.message) {
+    if (onAir) pendingLine = next.message;
+    else void announcer.speak(next.message);
+  }
   scheduleAI();
 }
+
+/** DJ Dayglow cuts into the music: duck, air horn, hype line, then the music comes back. */
+async function goOnAir(hype: string, message: string) {
+  const id = ++airSeq;
+  onAir = true;
+  const version = generation;
+  pendingLine = undefined;
+  clearTimeout(aiTimer);
+  $('radio-panel').classList.add('on-air');
+  $('on-air-line').textContent = hype;
+  $('on-air-line').hidden = false;
+  announcer.cancel();
+  radio.interrupt();
+  await new Promise(resolve => setTimeout(resolve, 1100));
+  if (id !== airSeq) return;
+  const spoken = announcer.available && !announcer.broken;
+  await (spoken ? announcer.speak(`${hype} ${message}`, { hype: true, force: true }) : new Promise(resolve => setTimeout(resolve, 2600)));
+  if (id !== airSeq || version !== generation) return;
+  endOnAir();
+  if (pendingLine) void announcer.speak(pendingLine);
+  pendingLine = undefined;
+  scheduleAI();
+}
+
+function endOnAir() {
+  airSeq++;
+  onAir = false;
+  radio.restore();
+  $('radio-panel').classList.remove('on-air');
+  $('on-air-line').hidden = true;
+}
+
+async function setRadio(on: boolean) {
+  if (on) await radio.start();
+  else { endOnAir(); announcer.cancel(); radio.stop(); scheduleAI(); }
+  const playing = radio.playing;
+  $('radio').textContent = playing ? 'Radio on' : 'Radio off';
+  $('radio').setAttribute('aria-pressed', String(playing));
+  $('now-playing').textContent = playing ? `♪ Now playing · ${radio.nowPlaying}` : 'Radio off';
+  $('radio-panel').classList.toggle('radio-live', playing);
+}
+
+const eqBars = Array.from(document.querySelectorAll<HTMLElement>('#equalizer i'));
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+function animateEqualizer() {
+  if (radio.playing && !reducedMotion?.matches) {
+    radio.levels(eqBars.length).forEach((level, i) => eqBars[i].style.setProperty('--level', (0.12 + level * 0.88).toFixed(3)));
+  }
+  requestAnimationFrame(animateEqualizer);
+}
+requestAnimationFrame(animateEqualizer);
+window.addEventListener('radio-track', event => {
+  if (radio.playing) $('now-playing').textContent = `♪ Now playing · ${(event as CustomEvent<string>).detail}`;
+});
 
 function scheduleAI() {
   clearTimeout(aiTimer);
   if (!state || state.phase === 'over' || currentPlayer(state).control === 'human') return;
   const version = generation;
+  if (onAir) return;
   aiTimer = setTimeout(() => {
-    if (version !== generation || !state || $<HTMLDialogElement>('setup-dialog').open) return;
+    if (version !== generation || onAir || !state || $<HTMLDialogElement>('setup-dialog').open) return;
     void dispatch(chooseAction(state));
   }, 650);
 }
@@ -214,7 +285,13 @@ $('app').addEventListener('click', event => {
     $('voice').textContent = announcer.enabled ? 'Voice on' : 'Voice off';
     $('voice-status').textContent = announcer.status;
     $('voice').setAttribute('aria-pressed', String(announcer.enabled));
-    if (state) announcer.speak(state.message);
+    if (state && !onAir) void announcer.speak(state.message);
+    return;
+  }
+  if (command === 'radio') {
+    const on = !radio.playing;
+    try { localStorage.setItem(RADIO_PREF, on ? 'on' : 'off'); } catch { /* private mode */ }
+    void setRadio(on);
     return;
   }
   if (command === 'new') {
