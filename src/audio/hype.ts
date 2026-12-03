@@ -13,9 +13,9 @@ const reactions: Record<EventKind, string[]> = {
   sale: ['Price tags are dropping like it is hot! Thirty percent off, go go go!', 'Sale alert! Wallets out, elbows in!'],
   clearance: ['Clearance craze! Half off! I am screaming, the mannequins are screaming!', 'Fifty percent off? Somebody fan me!'],
   bankClosed: ['The ATMs just clocked out! Hope you packed cash, babe!', 'Bank break! No card swipes! Pure chaos!'],
-  bankOpen: ['The ATMs are BACK, baby! Cash is flowing like a fountain!', 'Cash comeback! Go get that bread!'],
+  bankOpen: ['The ATMs are BACK, baby! Cash is flowing like a fountain!', 'Card readers are glowing again! Go get that bread!'],
   teleport: ['Express pass! Zoom zoom, straight through the mall, no lines!', 'Somebody just unlocked warp speed shopping!'],
-  wallet: ['Uh oh! Wallet wobble! Check your pockets, check your soul!', 'Somebody dropped some cash! Tragic! Iconic!'],
+  wallet: ['Uh oh! Check your pockets, check your soul!', 'Somebody dropped some cash! Tragic! Iconic!'],
   closed: ['Rack reset! A store slammed its gate! The drama!', 'Closed for restock? In THIS economy?'],
   swap: ['Shopping shuffle! Switch it up! Total mall mayhem!', 'Places, everybody! Somebody is about to swap spots!'],
 };
