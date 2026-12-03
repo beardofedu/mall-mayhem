@@ -27,11 +27,23 @@ export class MallScene extends Phaser.Scene {
   private layoutWidth = 0;
   private layoutHeight = 0;
   private drag?: { x: number; y: number; scrollX: number; scrollY: number };
+  private sleepTimer?: number;
 
   constructor(
     private select: (id: string) => void,
     private onViewChange: (floor: FloorView) => void,
   ) { super('mall'); }
+
+  /** The board is static most of the time, so only run Phaser's render loop while something changes. */
+  private wakeRender(ms = 400) {
+    if (!this.ready) return;
+    if (!this.game.loop.running) this.game.loop.wake(true);
+    window.clearTimeout(this.sleepTimer);
+    this.sleepTimer = window.setTimeout(() => {
+      if (this.moving || this.tweens.getTweens().length) this.wakeRender(ms);
+      else this.game.loop.sleep();
+    }, ms);
+  }
 
   preload() {
     this.load.once('loaderror', (file: Phaser.Loader.File) => {
@@ -62,7 +74,14 @@ export class MallScene extends Phaser.Scene {
       if (this.moving) this.tweens.getTweens().forEach(tween => tween.stop());
       this.fit();
       if (this.state) this.draw(this.state, this.selection);
+      this.wakeRender();
     });
+    this.game.events.on(Phaser.Core.Events.VISIBLE, () => this.wakeRender());
+    // A sleeping loop stops Phaser refreshing its cached canvas bounds, so refresh them before input lands.
+    const refreshBounds = () => { this.scale.updateBounds(); this.wakeRender(); };
+    window.addEventListener('scroll', refreshBounds, { passive: true, capture: true });
+    this.game.canvas.addEventListener('pointerdown', refreshBounds, { capture: true });
+    this.game.canvas.addEventListener('pointermove', () => this.scale.updateBounds(), { passive: true, capture: true });
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       this.drag = { x: pointer.x, y: pointer.y, scrollX: this.cameras.main.scrollX, scrollY: this.cameras.main.scrollY };
     });
@@ -71,12 +90,14 @@ export class MallScene extends Phaser.Scene {
       const camera = this.cameras.main;
       camera.scrollX = this.drag.scrollX - (pointer.x - this.drag.x) / camera.zoom;
       camera.scrollY = this.drag.scrollY - (pointer.y - this.drag.y) / camera.zoom;
+      this.wakeRender();
     });
     this.input.on('wheel', (_pointer: unknown, _objects: unknown, _dx: number, dy: number) => this.zoom(dy > 0 ? -0.1 : 0.1));
     this.fit();
     this.onViewChange(this.focus);
     if (this.state) this.draw(this.state);
     document.getElementById('board-loading')?.remove();
+    this.wakeRender();
   }
 
   private floorOffset(floor: number) { return floor * (this.scale.width + floorGap); }
@@ -111,6 +132,7 @@ export class MallScene extends Phaser.Scene {
     const baseZoom = this.focus === 'all' ? width / (width * 2 + floorGap) : 1;
     camera.setZoom(baseZoom * this.zoomFactor);
     camera.centerOn(this.focus === 'all' ? width + floorGap / 2 : this.floorOffset(Number(this.focus)) + width / 2, this.scale.height / 2);
+    this.wakeRender();
   }
   view(floor: FloorView) {
     this.focus = floor;
@@ -147,6 +169,7 @@ export class MallScene extends Phaser.Scene {
     }
     this.onViewChange(this.focus);
     if (!this.ready) return;
+    this.wakeRender();
     this.layer?.destroy(true);
     this.layer = this.add.container(0, 0);
     this.tokens = [];
@@ -323,6 +346,7 @@ export class MallScene extends Phaser.Scene {
         const point = this.point(board.get(id)!);
         token.setVisible(true);
         if (crossingFloors) token.setPosition(point.x, point.y);
+        this.wakeRender();
         await new Promise<void>(resolve => {
           this.tweens.add({ targets: token, x: point.x, y: point.y, duration: 130, ease: 'Sine.easeInOut', onComplete: () => resolve(), onStop: () => resolve() });
         });
