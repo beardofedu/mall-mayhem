@@ -95,12 +95,20 @@ or endorsed by the creators or publishers of Mall Madness. It contains no
 Hasbro or Milton Bradley logos, game art, or other supplied assets.
 
 `public/assets/neon-mall.png` was generated with Copilot image generation for
-this game and appears in the welcome screen. The interactive top-down mall,
-stores, paths, labels, and tokens are drawn separately in Phaser.
+this game and appears in the welcome screen.
 The art prompt requested an original isometric two-floor neon 80s/90s mall
 diorama with boutique storefronts, colorful awnings, palms, a fountain,
 escalators, magenta/cyan lighting, and a midnight background, with **no text,
 logos, real brands, or recognizable existing board layout**.
+
+`public/assets/mall-places.webp` is an optimized, original Copilot-generated
+art atlas: twelve individually themed shop interiors plus ATM, event kiosk,
+escalator, and elevator illustrations. Its sixteen 320 × 240 frames are arranged
+in four columns, in the order mapped by `placeArtFrames` in `MallScene.ts`.
+The prompt requested colorful overhead cartoon mall art with distinctive
+merchandise, no brands, and no text. Phaser draws the floor, mosaic walkway
+markers, readable labels, prices, selection highlights, and shopper tokens
+separately, so the illustrations never determine movement or tap targets.
 
 UI fonts are DM Sans and Outfit, loaded from Google Fonts when available,
 with local sans-serif fallbacks. The game has no backend, accounts, real-money

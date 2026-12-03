@@ -7,6 +7,7 @@ async function newRace(page: Page, controls: string[]) {
   for (let i = 0; i < controls.length; i++) await page.locator(`#control-${i}`).selectOption(controls[i]);
   await page.getByRole('button', { name: 'Hit the mall' }).click();
   await expect(page.locator('#setup-dialog')).not.toBeVisible();
+  await expect(page.locator('#board-loading')).toHaveCount(0);
 }
 
 test('default setup, human turn, spin, destination, rules and restart', async ({ page }) => {
@@ -17,6 +18,7 @@ test('default setup, human turn, spin, destination, rules and restart', async ({
   await expect(page.locator('#control-3')).toHaveValue('medium');
   await page.getByRole('button', { name: 'Hit the mall' }).click();
   await expect(page.locator('canvas')).toBeVisible();
+  await expect(page.locator('#board-loading')).toHaveCount(0);
   await page.getByRole('button', { name: "I'm ready" }).click();
   await page.getByRole('button', { name: 'Spin to shop' }).click();
   await expect(page.locator('#destination')).toBeVisible();
@@ -33,6 +35,19 @@ test('default setup, human turn, spin, destination, rules and restart', async ({
   await page.locator('#restart-dialog').getByRole('button', { name: 'New race' }).click();
   await expect(page.locator('#setup-dialog')).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('artwork loading failures are visible and the destination list stays playable', async ({ page }) => {
+  await page.route('**/assets/mall-places.webp', route => route.abort());
+  await page.goto('./');
+  await page.getByRole('button', { name: 'Hit the mall' }).click();
+  await expect(page.locator('#board-loading')).toHaveAttribute('role', 'alert');
+  await expect(page.locator('#board-loading')).toContainText('Mall artwork could not load');
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Spin to shop' }).click();
+  await page.locator('#destination').selectOption('0-0');
+  await page.getByRole('button', { name: 'Go to this stop' }).click();
+  await expect(page.getByText("YOU'VE ARRIVED · LEVEL 1", { exact: true })).toBeVisible();
 });
 
 test('two humans hand off cleanly with keyboard-accessible destinations and no overflow', async ({ page }) => {

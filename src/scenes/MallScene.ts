@@ -5,8 +5,14 @@ import { currentPlayer, isClosed, price, type GameState } from '../game/rules';
 export type FloorView = 'all' | '0' | '1';
 export const playerColors = [0xff6ac1, 0x52e6d3, 0xffcb66, 0xa999ff];
 const textStyle = { fontFamily: 'Arial, sans-serif', color: '#f5f2ff' };
-const cardHeight = 120;
+const cardHeight = 156;
 const floorGap = 60;
+const placeArtFrames: Record<string, number> = {
+  threads: 0, sole: 1, rewind: 2, pixel: 3,
+  glow: 4, shade: 5, orbit: 6, snack: 7,
+  charm: 8, kick: 9, pop: 10, paper: 11,
+  atm: 12, event: 13, escalator: 14, elevator: 15,
+};
 
 export class MallScene extends Phaser.Scene {
   private layer?: Phaser.GameObjects.Container;
@@ -27,7 +33,22 @@ export class MallScene extends Phaser.Scene {
     private onViewChange: (floor: FloorView) => void,
   ) { super('mall'); }
 
+  preload() {
+    this.load.once('loaderror', (file: Phaser.Loader.File) => {
+      console.error('Could not load mall artwork:', file.url);
+      const notice = document.getElementById('board-loading');
+      if (notice) {
+        notice.textContent = 'Mall artwork could not load. Refresh to try again; the destination list still works.';
+        notice.setAttribute('role', 'alert');
+      }
+    });
+    this.load.spritesheet('mall-places', `${import.meta.env.BASE_URL}assets/mall-places.webp`, {
+      frameWidth: 320, frameHeight: 240,
+    });
+  }
+
   create() {
+    if (!this.textures.exists('mall-places')) return;
     this.ready = true;
     this.layoutWidth = this.scale.width;
     this.layoutHeight = this.scale.height;
@@ -151,6 +172,9 @@ export class MallScene extends Phaser.Scene {
       for (let y = 52; y < height - 35; y += 34) {
         floorArt.lineStyle(1, 0xb9a7bc, 0.15).lineBetween(corridorX + 8, y, corridorX + corridorWidth - 8, y);
       }
+      for (let x = corridorX + 24; x < corridorX + corridorWidth - 8; x += 34) {
+        floorArt.lineStyle(1, 0xb9a7bc, 0.1).lineBetween(x, 38, x, height - 38);
+      }
       if (corridorWidth >= 120) {
         const x = offset + width / 2, y = height / 2;
         floorArt.fillStyle(0x252236).fillEllipse(x, y + 6, 116, 64);
@@ -194,14 +218,24 @@ export class MallScene extends Phaser.Scene {
         const crossesConcourse = index === 5 || index === 11;
         const spacing = this.crossLaneSpacing(node.floor);
         const radius = crossesConcourse ? Math.min(18, Math.max(10, spacing - 14)) : 18;
+        const rim = chosen ? 0xffffff : canMove ? 0xaffff0 : 0xc9a784;
+        g.lineStyle(5, rim, 0.14).strokeCircle(p.x, p.y, radius + 1);
         g.fillStyle(chosen ? 0xffffff : canMove ? 0x66e8d2 : 0x37314d)
           .fillCircle(p.x, p.y, radius)
-          .lineStyle(2, chosen ? 0xffffff : canMove ? 0xaffff0 : 0x988bae)
+          .lineStyle(2, rim)
           .strokeCircle(p.x, p.y, radius);
-        add(this.add.text(p.x, p.y, canMove ? String(steps) : '·', {
-          ...textStyle, fontSize: canMove ? '15px' : '20px', fontStyle: 'bold',
-          color: canMove || chosen ? '#102622' : '#d2c8e3',
-        }).setOrigin(0.5));
+        if (canMove) {
+          add(this.add.text(p.x, p.y, String(steps), {
+            ...textStyle, fontSize: '15px', fontStyle: 'bold', color: '#102622',
+          }).setOrigin(0.5));
+        } else {
+          const inset = radius * 0.45;
+          g.lineStyle(1, rim, 0.5).strokeCircle(p.x, p.y, radius - 4);
+          g.fillStyle(chosen ? 0x37314d : 0xc9a784).fillPoints([
+            { x: p.x, y: p.y - inset }, { x: p.x + inset * 0.45, y: p.y },
+            { x: p.x, y: p.y + inset }, { x: p.x - inset * 0.45, y: p.y },
+          ], true);
+        }
         add(this.hit(node, p.x, p.y, crossesConcourse ? Math.min(44, spacing) : 44, 44));
         continue;
       }
@@ -218,49 +252,28 @@ export class MallScene extends Phaser.Scene {
           : node.kind === 'atm' ? 'Withdraw $100'
             : `To Level ${2 - node.floor} · 1 step`;
       const fontSize = width < 120 ? 12 : width < 155 ? 13 : 15;
-      const fixtureY = y + cardHeight / 2;
-      if (node.store) {
-        g.fillStyle(0x100e20).fillRect(x + 2, y + 4, width - 4, cardHeight - 4);
-        g.fillStyle(0x766479).fillRect(x + 4, y + 5, width - 8, cardHeight - 8);
-        g.fillStyle(0x3a3149).fillRect(x + 7, y + 8, width - 14, cardHeight - 14);
-        g.fillStyle(color, closed ? 0.3 : 0.7).fillRect(x + 7, y + 8, width - 14, 32);
-        g.fillStyle(0x181528, 0.85).fillRect(x + 7, y + 42, width - 14, cardHeight - 78);
-        g.fillStyle(0x99858e, 0.7).fillRect(x + 10, y + 47, 7, cardHeight - 88).fillRect(x + width - 17, y + 47, 7, cardHeight - 88);
-        g.fillStyle(color, 0.65).fillRect(x + 22, fixtureY - 5, Math.max(10, width - 44), 5);
-        g.fillRect(x + 22, fixtureY + 5, Math.max(10, width - 44), 5);
-        const doorX = index <= 5 ? x + width - 4 : x;
-        g.lineStyle(4, 0xcbb8ab).lineBetween(doorX, fixtureY - 18, doorX, fixtureY + 18);
-      } else {
-        if (node.kind === 'event') {
-          g.fillStyle(0x9b713a).fillCircle(facade.x, fixtureY, 15);
-          add(this.add.text(facade.x, fixtureY, '?', { ...textStyle, color: '#fff2bd', fontSize: '20px', fontStyle: 'bold' }).setOrigin(0.5));
-        } else if (node.kind === 'atm') {
-          g.fillStyle(0x377b70).fillRoundedRect(facade.x - 16, fixtureY - 13, 32, 26, 4);
-          g.fillStyle(0xb7fff2).fillRect(facade.x - 10, fixtureY - 9, 20, 7);
-          g.fillStyle(0x122b31).fillRect(facade.x - 8, fixtureY + 4, 16, 3);
-        } else if (node.kind === 'escalator') {
-          g.fillStyle(0x7e7793).fillRoundedRect(facade.x - 21, fixtureY - 15, 42, 30, 8);
-          for (let step = 0; step < 4; step++) {
-            g.lineStyle(2, 0xd8d1e4).lineBetween(facade.x - 14, fixtureY - 10 + step * 6, facade.x + 14, fixtureY - 10 + step * 6);
-          }
-        } else {
-          g.fillStyle(0x7e7793).fillRoundedRect(facade.x - 19, fixtureY - 16, 38, 32, 4);
-          g.lineStyle(2, 0xd8d1e4).strokeRect(facade.x - 13, fixtureY - 11, 26, 22);
-          g.lineBetween(facade.x, fixtureY - 11, facade.x, fixtureY + 11);
-        }
-      }
+      const wide = width >= 220;
+      const labelX = wide ? x + width * 0.76 : facade.x;
+      const labelWidth = wide ? width * 0.4 : width - 18;
+      const artWidth = wide ? width * 0.55 : Math.min(width - 12, 116);
+      const imageX = wide ? x + width * 0.3 : facade.x;
+      g.fillStyle(node.store ? 0x241e35 : 0x2d263c).fillRoundedRect(x + 2, y + 3, width - 4, cardHeight - 6, node.store ? 8 : 18);
+      g.lineStyle(1.5, color, 0.6).strokeRoundedRect(x + 2, y + 3, width - 4, cardHeight - 6, node.store ? 8 : 18);
+      g.lineStyle(3, color, 0.8).lineBetween(labelX - 14, y + (wide ? 26 : 6), labelX + 14, y + (wide ? 26 : 6));
+      const artwork = add(this.add.image(imageX, y + 79, 'mall-places', placeArtFrames[node.store?.id ?? node.kind])
+        .setDisplaySize(artWidth, artWidth * 0.75));
+      if (closed) artwork.setTint(0x8c7d9e).setAlpha(0.5);
       if (chosen || canMove) {
         g.lineStyle(3, chosen ? 0xffffff : 0x66e8d2).strokeRoundedRect(x + 2, y + 3, width - 4, cardHeight - 5, 7);
       }
-      add(this.add.text(facade.x, y + (node.store ? 10 : 9), title, {
+      add(this.add.text(labelX, y + (wide ? 38 : 10), title, {
         ...textStyle, fontSize: `${fontSize}px`, fontStyle: 'bold', align: 'center',
-        color: node.store && !closed ? '#161324' : '#f5f2ff',
-        wordWrap: { width: width - 18 }, maxLines: 2,
+        color: '#f5f2ff', wordWrap: { width: labelWidth }, maxLines: 2,
       }).setOrigin(0.5, 0));
-      add(this.add.text(facade.x, y + cardHeight - 30, detail, {
+      add(this.add.text(labelX, y + (wide ? 91 : cardHeight - 30), detail, {
         ...textStyle, color: closed ? '#ffb2b9' : '#f5f2ff', align: 'center',
         fontSize: `${width < 155 ? 11 : 12}px`,
-        wordWrap: { width: width - 15 }, maxLines: 2,
+        wordWrap: { width: labelWidth }, maxLines: 2,
       }).setOrigin(0.5, 0));
       if (node.store && needed.includes(node.store.id)) {
         g.fillStyle(0xffcb66).fillCircle(x + width - 10, y + 5, 8);
@@ -269,7 +282,7 @@ export class MallScene extends Phaser.Scene {
       g.fillStyle(chosen ? 0xffffff : canMove ? 0x66e8d2 : 0xc4b5a7).fillCircle(p.x, p.y, canMove ? 13 : 7);
       g.lineStyle(2, chosen ? 0xffffff : canMove ? 0xaffff0 : 0xf6e8d8).strokeCircle(p.x, p.y, canMove ? 13 : 7);
       if (canMove) add(this.add.text(p.x, p.y, String(steps), { ...textStyle, color: '#102622', fontSize: '12px', fontStyle: 'bold' }).setOrigin(0.5));
-      add(this.hit(node, facade.x, facade.y, width, cardHeight));
+      add(this.hit(node, facade.x, facade.y, width - 24, cardHeight));
       const endOfConcourse = index === 0 || index === 5 || index === 6 || index === 11;
       add(this.hit(node, p.x, p.y, endOfConcourse ? Math.min(30, this.crossLaneSpacing(node.floor)) : 30, 30));
     }
