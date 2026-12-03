@@ -195,9 +195,10 @@ test('all-AI race reaches a winner through the live turn flow', async ({ page })
   test.setTimeout(240000);
   await page.clock.install();
   await newRace(page, ['hard', 'medium']);
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 2600; i++) {
     if (await page.getByRole('button', { name: 'Run it back' }).count()) break;
-    await page.clock.runFor(2500);
+    // Let each movement tween complete without rendering every idle animation frame.
+    await page.clock.fastForward(250);
   }
   await expect(page.getByRole('button', { name: 'Run it back' })).toBeVisible();
   await expect(page.locator('#turn-panel h2').last()).toContainText('wins!');
