@@ -152,7 +152,7 @@ function renderPanel() {
     controls = `<div class="stop-card"><span class="eyebrow">YOU'VE ARRIVED · LEVEL ${location.floor + 1}</span><h3>${escape(location.name)}</h3>`;
     if (location.store) {
       const item = game.inventory[location.store.id];
-      controls += `<p class="purchase-item">${itemGraphic(item)}<span>${escape(item.name)} <b class="mint-text">$${price(game, location.store)}</b></span></p>${problem ? `<p class="muted">${escape(problem)}</p>` : ''}</div>${!problem ? `<button class="primary" data-command="buy" ${disabled}>Buy for $${price(game, location.store)} →</button>` : ''}`;
+      controls += `<p class="purchase-item">${itemGraphic(item)}<span>${escape(item.name)} <b class="mint-text purchase-price">$${price(game, location.store)}</b></span></p>${problem ? `<p class="muted">${escape(problem)}</p>` : ''}</div>${!problem ? `<button class="primary" data-command="buy" ${disabled}>Buy for $${price(game, location.store)} →</button>` : ''}`;
     } else if (location.kind === 'atm') {
       controls += `<p>${bankClosed(game) ? `Reopening in ${remaining(game, game.bankUntil)} turns.` : 'Flash your card for a fresh $100. No fees. No debt.'}</p></div><button class="primary" data-command="withdraw" ${bankClosed(game) ? 'disabled' : disabled}>Withdraw $100 →</button>`;
     } else controls += `<p>${location.kind === 'walkway' ? 'A quick breather. Spin again on your next turn to keep shopping.' : 'You can cross floors through this stop on a future move.'}</p></div>`;

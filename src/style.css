@@ -883,6 +883,9 @@ select {
   align-items:center;
   gap:12px
 }
+.purchase-price {
+  margin-left:8px
+}
 .shopping-list .done>b {
   font-size:7px;
   color:var(--mint)
