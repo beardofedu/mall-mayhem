@@ -45,10 +45,13 @@ export class MallScene extends Phaser.Scene {
     this.load.spritesheet('mall-places', `${import.meta.env.BASE_URL}assets/mall-places.webp`, {
       frameWidth: 320, frameHeight: 240,
     });
+    this.load.spritesheet('mall-atrium', `${import.meta.env.BASE_URL}assets/mall-atrium.webp`, {
+      frameWidth: 256, frameHeight: 256,
+    });
   }
 
   create() {
-    if (!this.textures.exists('mall-places')) return;
+    if (!this.textures.exists('mall-places') || !this.textures.exists('mall-atrium')) return;
     this.ready = true;
     this.layoutWidth = this.scale.width;
     this.layoutHeight = this.scale.height;
@@ -176,17 +179,21 @@ export class MallScene extends Phaser.Scene {
         floorArt.lineStyle(1, 0xb9a7bc, 0.1).lineBetween(x, 38, x, height - 38);
       }
       if (corridorWidth >= 120) {
-        const x = offset + width / 2, y = height / 2;
-        floorArt.fillStyle(0x252236).fillEllipse(x, y + 6, 116, 64);
-        floorArt.fillStyle(0xc3acbb).fillEllipse(x, y, 108, 58);
-        floorArt.fillStyle(0x256079).fillEllipse(x, y, 88, 42);
-        floorArt.fillStyle(0x66e8d2, 0.8).fillEllipse(x, y - 3, 35, 14);
-        floorArt.lineStyle(2, 0xb7fff2, 0.75).strokeEllipse(x, y - 2, 49, 18);
-        for (const dy of [-185, 185]) {
-          floorArt.fillStyle(0x252236).fillEllipse(x, y + dy + 5, 48, 23);
-          floorArt.fillStyle(0xd0a8a0).fillEllipse(x, y + dy, 42, 20);
-          floorArt.fillStyle(0x438e77).fillCircle(x - 6, y + dy - 1, 8).fillCircle(x + 6, y + dy - 3, 9);
-          floorArt.fillStyle(0x7dc7a1).fillCircle(x, y + dy - 6, 7);
+        const x = offset + width / 2, rowGap = (height - 164) / 5;
+        const inner = this.crossLaneSpacing(floor) * 2 - 28;
+        const rowY = (row: number) => 82 + row * rowGap;
+        const decor = (frame: number, dx: number, row: number, size: number, flip = false) => {
+          const y = rowY(row);
+          floorArt.fillStyle(0x15131f, 0.45).fillEllipse(x + dx, y + size * 0.36, size * 0.82, size * 0.24);
+          add(this.add.image(x + dx, y, 'mall-atrium', frame).setScale(size / 256).setFlipX(flip));
+        };
+        decor(0, 0, 2.5, Math.min(inner * 0.9, rowGap * 1.6));
+        for (const row of [1.55, 3.45]) decor(2, 0, row, Math.min(inner * 0.5, rowGap * 0.85));
+        for (const row of [0.72, 4.28]) {
+          const palm = Math.min(inner * 0.3, rowGap * 0.95);
+          decor(1, -inner * 0.34, row, palm);
+          decor(1, inner * 0.34, row, palm, true);
+          decor(3, 0, row + (row < 2 ? 0.08 : -0.08), Math.min(inner * 0.42, rowGap * 0.75), floor === 1);
         }
       }
     }
