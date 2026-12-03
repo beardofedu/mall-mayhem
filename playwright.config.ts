@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
+  workers: process.env.CI ? 1 : undefined,
+  timeout: process.env.CI ? 90_000 : 30_000,
   use: { baseURL: 'http://127.0.0.1:4287/mall-mayhem/', trace: 'retain-on-failure' },
   webServer: {
     command: 'npm run build && npm run preview -- --port 4287 --strictPort',
