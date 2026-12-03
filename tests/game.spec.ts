@@ -1,0 +1,116 @@
+import { test, expect, type Page } from '@playwright/test';
+
+async function newRace(page: Page, controls: string[]) {
+  await page.goto('./');
+  await expect(page.getByRole('heading', { name: 'Meet the shoppers.' })).toBeVisible();
+  await page.locator('#player-count').selectOption(String(controls.length));
+  for (let i = 0; i < controls.length; i++) await page.locator(`#control-${i}`).selectOption(controls[i]);
+  await page.getByRole('button', { name: 'Hit the mall' }).click();
+  await expect(page.locator('#setup-dialog')).not.toBeVisible();
+}
+
+test('default setup, human turn, spin, destination, rules and restart', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto('./');
+  await expect(page.locator('#control-0')).toHaveValue('human');
+  await expect(page.locator('#control-3')).toHaveValue('medium');
+  await page.getByRole('button', { name: 'Hit the mall' }).click();
+  await expect(page.locator('canvas')).toBeVisible();
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Spin to shop' }).click();
+  await expect(page.locator('#destination')).toBeVisible();
+  await page.locator('#destination').selectOption('0-0');
+  await page.getByRole('button', { name: 'Go to this stop' }).click();
+  await expect(page.getByText("YOU'VE ARRIVED · LEVEL 1", { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.locator('#rules-dialog')).toBeVisible();
+  await page.getByRole('button', { name: "Let's shop" }).click();
+  await page.getByRole('button', { name: 'New race' }).click();
+  await page.getByRole('button', { name: 'Keep shopping' }).click();
+  await expect(page.locator('#destination')).toHaveCount(0);
+  await page.getByRole('button', { name: 'New race' }).click();
+  await page.locator('#restart-dialog').getByRole('button', { name: 'New race' }).click();
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('two humans hand off cleanly with keyboard-accessible destinations and no overflow', async ({ page }) => {
+  await newRace(page, ['human', 'human']);
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Spin to shop' }).click();
+  await page.locator('#destination').selectOption('0-0');
+  await page.getByRole('button', { name: 'Go to this stop' }).click();
+  await expect(page.getByRole('button', { name: 'Skip / end turn' })).toBeVisible();
+  await page.getByRole('button', { name: 'Skip / end turn' }).click();
+  await expect(page.getByRole('heading', { name: 'Pass to Jade' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Focus level 2' }).click();
+  await expect(page.locator('canvas')).toBeVisible();
+});
+
+test('all-AI race reaches a winner through the live turn flow', async ({ page }) => {
+  test.setTimeout(240000);
+  await page.clock.install();
+  await newRace(page, ['hard', 'medium']);
+  for (let i = 0; i < 260; i++) {
+    if (await page.getByRole('button', { name: 'Run it back' }).count()) break;
+    await page.clock.runFor(2500);
+  }
+  await expect(page.getByRole('button', { name: 'Run it back' })).toBeVisible();
+  await expect(page.locator('#turn-panel h2').last()).toContainText('wins!');
+  await page.getByRole('button', { name: 'Run it back' }).click();
+  await expect(page.locator('#setup-dialog')).toBeVisible();
+});
+
+test('missing speech support stays playable in text mode', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'speechSynthesis', { value: undefined, configurable: true });
+    Reflect.deleteProperty(window, 'speechSynthesis');
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: undefined, configurable: true });
+    Reflect.deleteProperty(window, 'SpeechSynthesisUtterance');
+  });
+  await newRace(page, ['human', 'human']);
+  await page.getByRole('button', { name: 'Voice off' }).click();
+  await expect(page.locator('#voice-status')).toContainText('text mode');
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await expect(page.getByRole('button', { name: 'Spin to shop' })).toBeEnabled();
+});
+
+test('humans can land on an event and resolve its choice through the UI', async ({ page }) => {
+  await newRace(page, ['human', 'human']);
+  for (let turn = 0; turn < 3; turn++) {
+    await page.getByRole('button', { name: "I'm ready" }).click();
+    await page.getByRole('button', { name: 'Spin to shop' }).click();
+    const destinations = page.locator('#destination');
+    await expect(destinations).toBeVisible();
+    const canReachEvent = await destinations.locator('option[value="0-11"]').count();
+    await destinations.selectOption(canReachEvent ? '0-11' : '0-walk-11');
+    await page.getByRole('button', { name: 'Go to this stop' }).click();
+    if (canReachEvent) break;
+    await page.getByRole('button', { name: 'Skip / end turn' }).click();
+  }
+  await expect(page.locator('.event-card')).toBeVisible();
+  if (await page.locator('#event-target').count()) {
+    const value = await page.locator('#event-target option').last().getAttribute('value');
+    await page.locator('#event-target').selectOption(value!);
+  }
+  await page.locator('.turn-controls .primary').click();
+  await expect(page.getByRole('button', { name: "I'm ready" })).toBeVisible();
+  await expect(page.locator('#announcement')).not.toContainText('Mall moment!');
+});
+
+test('restarting cancels an in-flight spin and queued AI work', async ({ page }) => {
+  await page.clock.install();
+  await newRace(page, ['human', 'hard']);
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Spin to shop' }).click();
+  await page.getByRole('button', { name: 'New race' }).click();
+  await page.locator('#restart-dialog').getByRole('button', { name: 'New race' }).click();
+  await page.clock.runFor(2000);
+  await page.getByRole('button', { name: 'Hit the mall' }).click();
+  await page.clock.runFor(2000);
+  await expect(page.getByRole('heading', { name: 'Pass to You' })).toBeVisible();
+  await expect(page.locator('#destination')).toHaveCount(0);
+  await expect(page.locator('#scoreboard .bag-count').first()).toContainText('0');
+});
